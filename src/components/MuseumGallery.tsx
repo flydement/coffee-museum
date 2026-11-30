@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react'
+import { type CSSProperties, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { EXHIBIT_EXTRAS } from '../data/exhibitExtras'
 import { COFFEE_EXHIBITS } from '../data/coffees'
@@ -8,6 +8,12 @@ import type {
   TasteCustomizePreset,
   TemperatureStyle,
 } from '../types/coffee'
+import {
+  EQUIPMENT_FILTER_GROUPS,
+  getEquipmentGroupForMethod,
+  matchesEquipmentFilter,
+  type EquipmentFilterId,
+} from '../utils/equipment'
 import {
   copyTextToClipboard,
   formatRecipeShareText,
@@ -53,14 +59,14 @@ export function MuseumGallery({
   onToggleWishlist,
 }: MuseumGalleryProps) {
   const [category, setCategory] = useState<'全部' | DrinkCategory>('全部')
+  const [equipmentFilter, setEquipmentFilter] = useState<EquipmentFilterId>('all')
   const [roastFilter, setRoastFilter] = useState<RoastFilter>('all')
   const [tempFilter, setTempFilter] = useState<'all' | TemperatureStyle>('all')
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all')
   const [sortBy, setSortBy] = useState<SortOption>('default')
   const [onlyWishlist, setOnlyWishlist] = useState(false)
   const [search, setSearch] = useState('')
-  const [modalServings, setModalServings] = useState(1)
-  const [modalPreset, setModalPreset] = useState<TasteCustomizePreset>('standard')
+  const deferredSearch = useDeferredValue(search)
 
   // Dual-coffee comparison state (up to 2 IDs)
   const [compareIds, setCompareIds] = useState<string[]>([])
@@ -79,6 +85,15 @@ export function MuseumGallery({
     return () => window.removeEventListener('keydown', handleKey)
   }, [inspectedCoffee, onInspect, showCompareModal])
 
+  // Lock background scroll while compare modal is open
+  useEffect(() => {
+    if (!showCompareModal) return
+    document.body.classList.add('modal-open')
+    return () => {
+      document.body.classList.remove('modal-open')
+    }
+  }, [showCompareModal])
+
   const categoryCounts = useMemo(() => {
     const counts: Record<'全部' | DrinkCategory, number> = {
       全部: COFFEE_EXHIBITS.length,
@@ -93,10 +108,32 @@ export function MuseumGallery({
     return counts
   }, [])
 
+  const equipmentCounts = useMemo(() => {
+    const counts: Record<EquipmentFilterId, number> = {
+      all: COFFEE_EXHIBITS.length,
+      pourover: 0,
+      'espresso-machine': 0,
+      phin: 0,
+      frenchpress: 0,
+      'cold-bar': 0,
+      moka: 0,
+      syphon: 0,
+      clever: 0,
+      aeropress: 0,
+      turkish: 0,
+    }
+    COFFEE_EXHIBITS.forEach((c) => {
+      const group = getEquipmentGroupForMethod(c.method)
+      counts[group.id] += 1
+    })
+    return counts
+  }, [])
+
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
+    const q = deferredSearch.trim().toLowerCase()
     const list = COFFEE_EXHIBITS.filter((c) => {
       if (category !== '全部' && c.category !== category) return false
+      if (!matchesEquipmentFilter(c, equipmentFilter)) return false
       if (onlyWishlist && !wishlistIds.has(c.id)) return false
       if (tempFilter !== 'all' && c.temperature !== tempFilter) return false
       if (difficultyFilter !== 'all' && c.recipe.difficulty !== difficultyFilter) return false
@@ -104,6 +141,7 @@ export function MuseumGallery({
       if (roastFilter === 'medium' && c.roastValue !== 3) return false
       if (roastFilter === 'dark' && c.roastValue < 4) return false
       if (!q) return true
+      const equipGroup = getEquipmentGroupForMethod(c.method)
       return (
         c.name.toLowerCase().includes(q) ||
         c.englishName.toLowerCase().includes(q) ||
@@ -114,16 +152,29 @@ export function MuseumGallery({
         c.roast.toLowerCase().includes(q) ||
         c.category.toLowerCase().includes(q) ||
         c.flavorNotes.some((n) => n.toLowerCase().includes(q)) ||
-        c.methodLabel.toLowerCase().includes(q)
+        c.methodLabel.toLowerCase().includes(q) ||
+        equipGroup.label.toLowerCase().includes(q) ||
+        equipGroup.keywords.some((kw) => kw.toLowerCase().includes(q))
       )
     })
 
     if (sortBy === 'default') return list
     return [...list].sort((a, b) => b.flavorProfile[sortBy] - a.flavorProfile[sortBy])
-  }, [category, difficultyFilter, onlyWishlist, roastFilter, search, sortBy, tempFilter, wishlistIds])
+  }, [
+    category,
+    deferredSearch,
+    difficultyFilter,
+    equipmentFilter,
+    onlyWishlist,
+    roastFilter,
+    sortBy,
+    tempFilter,
+    wishlistIds,
+  ])
 
   const hasActiveFilter =
     category !== '全部' ||
+    equipmentFilter !== 'all' ||
     roastFilter !== 'all' ||
     tempFilter !== 'all' ||
     difficultyFilter !== 'all' ||
@@ -132,18 +183,13 @@ export function MuseumGallery({
 
   const resetAllFilters = () => {
     setCategory('全部')
+    setEquipmentFilter('all')
     setRoastFilter('all')
     setTempFilter('all')
     setDifficultyFilter('all')
     setSortBy('default')
     setOnlyWishlist(false)
     setSearch('')
-  }
-
-  const openModal = (coffee: CoffeeExhibit) => {
-    setModalServings(1)
-    setModalPreset('standard')
-    onInspect(coffee)
   }
 
   const toggleCompare = (id: string) => {
@@ -169,7 +215,7 @@ export function MuseumGallery({
           <p className="eyebrow">PERMANENT COLLECTION · 永久馆藏名录</p>
           <h1 className="section-heading">世界咖啡风味展厅</h1>
           <p className="section-lead">
-            收录 {COFFEE_EXHIBITS.length} 款经典与创意馆藏，支持按烘焙度与想喝清单检索，或任选两款开启「双豆风味雷达对比」。
+            收录 {COFFEE_EXHIBITS.length} 款经典与创意馆藏，支持按器具类型、烘焙度与想喝清单检索，或任选两款开启「双豆风味雷达对比」。
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -189,42 +235,139 @@ export function MuseumGallery({
       </div>
 
       <div className="gallery-toolbar">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {/* Tier 1: Primary Categories + Sort & Search */}
+        <div className="gallery-toolbar-top">
           <div className="pill-row">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
                 type="button"
                 className={`filter-pill ${category === cat ? 'active' : ''}`}
-                onClick={() => setCategory(cat)}
+                onClick={() => {
+                  setCategory(cat)
+                  playGentleChime('tick')
+                }}
               >
                 {cat} ({categoryCounts[cat]})
               </button>
             ))}
           </div>
 
-          <div className="pill-row">
+          <div className="gallery-search-controls">
+            <select
+              id="gallery-sort-select"
+              aria-label="展品排序方式"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              className="gallery-sort-select"
+            >
+              <option value="default">按馆藏编号排序</option>
+              <option value="aroma">花果香气由高到低</option>
+              <option value="sweetness">甘甜度由高到低</option>
+              <option value="acidity">明亮果酸由高到低</option>
+              <option value="body">醇厚度由高到低</option>
+            </select>
+
+            <input
+              id="gallery-search-input"
+              type="search"
+              className="search-input"
+              placeholder="搜豆名、产区或器具（如 越南壶 / 法压壶）"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {/* Tier 2: Curated Equipment Type Filter Shelf */}
+        <div className="equipment-filter-shelf" role="group" aria-label="按萃取器具类型检索">
+          <div className="equipment-shelf-header">
+            <span className="equipment-shelf-label">
+              按萃取器具检索 <span className="mono" style={{ opacity: 0.6 }}>· EQUIPMENT</span>
+            </span>
+            {equipmentFilter !== 'all' && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ padding: '2px 8px', fontSize: '0.74rem' }}
+                onClick={() => setEquipmentFilter('all')}
+              >
+                显示全部器具
+              </button>
+            )}
+          </div>
+
+          <div className="equipment-chip-rail">
+            <button
+              type="button"
+              className={`equipment-chip ${equipmentFilter === 'all' ? 'active' : ''}`}
+              onClick={() => {
+                setEquipmentFilter('all')
+                playGentleChime('tick')
+              }}
+            >
+              <span className="equipment-chip-all-dot" aria-hidden="true">✦</span>
+              <span className="equipment-chip-name">全部器具</span>
+              <span className="equipment-chip-count mono">{equipmentCounts.all}</span>
+            </button>
+
+            {EQUIPMENT_FILTER_GROUPS.map((eq) => {
+              const active = equipmentFilter === eq.id
+              return (
+                <button
+                  key={eq.id}
+                  type="button"
+                  title={eq.subtitle}
+                  className={`equipment-chip ${active ? 'active' : ''}`}
+                  onClick={() => {
+                    setEquipmentFilter(active ? 'all' : eq.id)
+                    playGentleChime('tick')
+                  }}
+                >
+                  <span className="equipment-chip-icon">
+                    <CupEmblem
+                      method={eq.iconMethod}
+                      liquid="#6C3B1E"
+                      crema="#E6BE86"
+                      size={20}
+                    />
+                  </span>
+                  <span className="equipment-chip-name">{eq.label}</span>
+                  <span className="equipment-chip-count mono">{equipmentCounts[eq.id]}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Tier 3: Compact Roast, Temperature & Difficulty Sub-Filters */}
+        <div className="gallery-subfilter-row">
+          <div className="gallery-subfilter-group">
+            <span className="subfilter-tag">烘焙</span>
             {[
-              { id: 'all' as const, label: '全部烘焙度' },
-              { id: 'light' as const, label: '浅烘 · 花果茶感' },
-              { id: 'medium' as const, label: '中烘 · 甜润平衡' },
-              { id: 'dark' as const, label: '中深/深烘 · 坚果黑巧' },
+              { id: 'all' as const, label: '全部' },
+              { id: 'light' as const, label: '浅烘花果' },
+              { id: 'medium' as const, label: '中烘平衡' },
+              { id: 'dark' as const, label: '深烘黑巧' },
             ].map((r) => (
               <button
                 key={r.id}
                 type="button"
                 className={`mood-pill ${roastFilter === r.id ? 'active' : ''}`}
-                style={{ padding: '4px 11px', fontSize: '0.78rem' }}
+                style={{ padding: '3px 10px', fontSize: '0.76rem' }}
                 onClick={() => setRoastFilter(r.id)}
               >
                 {r.label}
               </button>
             ))}
+          </div>
 
-            <span className="filter-row-divider" style={{ opacity: 0.25, alignSelf: 'center' }}>|</span>
+          <span className="filter-row-divider" style={{ opacity: 0.25, alignSelf: 'center' }}>|</span>
 
+          <div className="gallery-subfilter-group">
+            <span className="subfilter-tag">温度</span>
             {[
-              { id: 'all' as const, label: '全部温度' },
+              { id: 'all' as const, label: '全部' },
               { id: '热饮' as const, label: '热饮' },
               { id: '冷饮' as const, label: '冷饮' },
               { id: '冷热分层' as const, label: '冷热分层' },
@@ -233,17 +376,20 @@ export function MuseumGallery({
                 key={t.id}
                 type="button"
                 className={`mood-pill ${tempFilter === t.id ? 'active' : ''}`}
-                style={{ padding: '4px 11px', fontSize: '0.78rem' }}
+                style={{ padding: '3px 10px', fontSize: '0.76rem' }}
                 onClick={() => setTempFilter(t.id)}
               >
                 {t.label}
               </button>
             ))}
+          </div>
 
-            <span className="filter-row-divider" style={{ opacity: 0.25, alignSelf: 'center' }}>|</span>
+          <span className="filter-row-divider" style={{ opacity: 0.25, alignSelf: 'center' }}>|</span>
 
+          <div className="gallery-subfilter-group">
+            <span className="subfilter-tag">难度</span>
             {[
-              { id: 'all' as const, label: '全部难度' },
+              { id: 'all' as const, label: '全部' },
               { id: '新手友好' as const, label: '新手友好' },
               { id: '进阶风味' as const, label: '进阶风味' },
               { id: '专业品鉴' as const, label: '专业品鉴' },
@@ -252,44 +398,13 @@ export function MuseumGallery({
                 key={d.id}
                 type="button"
                 className={`mood-pill ${difficultyFilter === d.id ? 'active' : ''}`}
-                style={{ padding: '4px 11px', fontSize: '0.78rem' }}
+                style={{ padding: '3px 10px', fontSize: '0.76rem' }}
                 onClick={() => setDifficultyFilter(d.id)}
               >
                 {d.label}
               </button>
             ))}
           </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <select
-            id="gallery-sort-select"
-            aria-label="展品排序方式"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortOption)}
-            style={{
-              padding: '9px 12px',
-              borderRadius: 999,
-              border: '1px solid var(--border-strong)',
-              background: 'var(--paper-surface)',
-              fontSize: '0.82rem',
-            }}
-          >
-            <option value="default">按馆藏编号排序</option>
-            <option value="aroma">花果香气由高到低</option>
-            <option value="sweetness">甘甜度由高到低</option>
-            <option value="acidity">明亮果酸由高到低</option>
-            <option value="body">醇厚度由高到低</option>
-          </select>
-
-          <input
-            id="gallery-search-input"
-            type="search"
-            className="search-input"
-            placeholder="搜索豆名、产区或器具（如 越南 / 虹吸）"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
         </div>
       </div>
 
@@ -314,6 +429,7 @@ export function MuseumGallery({
           const isUnlocked = unlockedIds.has(coffee.id)
           const wished = wishlistIds.has(coffee.id)
           const inCompare = compareIds.includes(coffee.id)
+          const equipLabel = getEquipmentGroupForMethod(coffee.method).label
 
           return (
             <article
@@ -373,9 +489,10 @@ export function MuseumGallery({
               <p className="exhibit-subtitle">{coffee.curatorNote}</p>
 
               <div className="pill-row">
-                <span className="tag tag-brass">{coffee.roast}</span>
+                <span className="tag tag-brass">{equipLabel}</span>
+                <span className="tag">{coffee.roast}</span>
                 <span className="tag">{coffee.temperature}</span>
-                {coffee.flavorNotes.slice(0, 2).map((note) => (
+                {coffee.flavorNotes.slice(0, 1).map((note) => (
                   <span key={note} className="tag">
                     {note}
                   </span>
@@ -400,7 +517,7 @@ export function MuseumGallery({
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
-                  onClick={() => openModal(coffee)}
+                  onClick={() => onInspect(coffee)}
                 >
                   展品档案 & 配方
                 </button>
@@ -421,7 +538,7 @@ export function MuseumGallery({
         <div className="archive-empty" style={{ marginTop: 24 }}>
           <h3 className="exhibit-title">未找到匹配的咖啡馆藏</h3>
           <p className="section-lead" style={{ margin: '8px auto 18px' }}>
-            试试切换分类、烘焙度或清空搜索关键词。
+            试试切换分类、萃取器具、烘焙度或清空搜索关键词。
           </p>
           <button
             type="button"
@@ -478,11 +595,8 @@ export function MuseumGallery({
       {inspectedCoffee &&
         createPortal(
           <SpecimenModal
+            key={inspectedCoffee.id}
             coffee={inspectedCoffee}
-            servings={modalServings}
-            tastePreset={modalPreset}
-            onChangeServings={setModalServings}
-            onChangeTastePreset={setModalPreset}
             onClose={() => onInspect(null)}
             onStartBrew={(c, s, preset) => {
               onInspect(null)
@@ -654,18 +768,10 @@ function CompareExhibitsModal({
 
 function SpecimenModal({
   coffee,
-  servings,
-  tastePreset,
-  onChangeServings,
-  onChangeTastePreset,
   onClose,
   onStartBrew,
 }: {
   coffee: CoffeeExhibit
-  servings: number
-  tastePreset: TasteCustomizePreset
-  onChangeServings: (s: number) => void
-  onChangeTastePreset: (p: TasteCustomizePreset) => void
   onClose: () => void
   onStartBrew: (
     coffee: CoffeeExhibit,
@@ -673,17 +779,31 @@ function SpecimenModal({
     tastePreset: TasteCustomizePreset
   ) => void
 }) {
+  const [servings, setServings] = useState(1)
+  const [tastePreset, setTastePreset] = useState<TasteCustomizePreset>('standard')
   const [copiedRecipe, setCopiedRecipe] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
+  const copyRecipeTimerRef = useRef<number | null>(null)
+  const copyLinkTimerRef = useRef<number | null>(null)
   const scaled = scaleRecipe(coffee, servings, tastePreset)
   const extra = EXHIBIT_EXTRAS[coffee.id]
+
+  useEffect(() => {
+    document.body.classList.add('modal-open')
+    return () => {
+      document.body.classList.remove('modal-open')
+      if (copyRecipeTimerRef.current) window.clearTimeout(copyRecipeTimerRef.current)
+      if (copyLinkTimerRef.current) window.clearTimeout(copyLinkTimerRef.current)
+    }
+  }, [])
 
   const handleCopyRecipe = async () => {
     const ok = await copyTextToClipboard(formatRecipeShareText(coffee, servings, tastePreset))
     if (ok) {
       playGentleChime('tick')
       setCopiedRecipe(true)
-      window.setTimeout(() => setCopiedRecipe(false), 2200)
+      if (copyRecipeTimerRef.current) window.clearTimeout(copyRecipeTimerRef.current)
+      copyRecipeTimerRef.current = window.setTimeout(() => setCopiedRecipe(false), 2200)
     }
   }
 
@@ -694,7 +814,8 @@ function SpecimenModal({
     if (ok) {
       playGentleChime('tick')
       setCopiedLink(true)
-      window.setTimeout(() => setCopiedLink(false), 2200)
+      if (copyLinkTimerRef.current) window.clearTimeout(copyLinkTimerRef.current)
+      copyLinkTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2200)
     }
   }
 
@@ -758,7 +879,7 @@ function SpecimenModal({
                     key={s}
                     type="button"
                     className={`serving-btn ${servings === s ? 'active' : ''}`}
-                    onClick={() => onChangeServings(s)}
+                    onClick={() => setServings(s)}
                   >
                     {s} 杯
                   </button>
@@ -778,7 +899,7 @@ function SpecimenModal({
                     type="button"
                     className={`mood-pill ${tastePreset === opt.id ? 'active' : ''}`}
                     style={{ padding: '5px 10px', fontSize: '0.78rem' }}
-                    onClick={() => onChangeTastePreset(opt.id)}
+                    onClick={() => setTastePreset(opt.id)}
                   >
                     {opt.label}
                   </button>

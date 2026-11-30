@@ -103,6 +103,7 @@
 html {
   font-size: 16px;
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
   background-color: var(--paper-bg);
   overflow-x: clip;
 }
@@ -123,6 +124,10 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+body.modal-open {
+  overflow: hidden;
 }
 
 img {
@@ -909,6 +914,8 @@ input[type='range'].museum-range::-webkit-slider-thumb:hover {
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, border-color 0.24s ease;
   position: relative;
   overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: 340px 330px;
 }
 
 .exhibit-card::before {
@@ -1076,15 +1083,37 @@ input[type='range'].museum-range::-webkit-slider-thumb:hover {
 .gallery-toolbar {
   background: var(--paper-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   padding: 18px 22px;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--shadow-soft);
+}
+
+.gallery-toolbar-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  box-shadow: var(--shadow-soft);
+  gap: 12px;
+}
+
+.gallery-search-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.gallery-sort-select {
+  padding: 9px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--paper-bg);
+  color: var(--espresso-950);
+  font-size: 0.82rem;
 }
 
 .search-input {
@@ -1092,14 +1121,156 @@ input[type='range'].museum-range::-webkit-slider-thumb:hover {
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   background: var(--paper-bg);
-  min-width: 220px;
-  font-size: 0.88rem;
+  color: var(--espresso-950);
+  min-width: 268px;
+  font-size: 0.85rem;
   outline: none;
-  transition: border-color 0.16s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .search-input:focus {
   border-color: var(--brass-600);
+  box-shadow: 0 0 0 3px rgba(184, 132, 70, 0.14);
+}
+
+/* Equipment Type Filter Shelf */
+.equipment-filter-shelf {
+  background: var(--paper-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.equipment-shelf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.equipment-shelf-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--espresso-600);
+}
+
+.equipment-chip-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.equipment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--paper-surface);
+  color: var(--espresso-800);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.equipment-chip:hover {
+  border-color: var(--border-brass);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(46, 29, 19, 0.07);
+}
+
+.equipment-chip.active {
+  background: var(--primary-btn-bg);
+  border-color: var(--primary-btn-bg);
+  color: var(--primary-btn-fg);
+  box-shadow: 0 4px 12px rgba(46, 29, 19, 0.18);
+}
+
+.equipment-chip.active .equipment-chip-name {
+  color: var(--primary-btn-fg);
+}
+
+.equipment-chip-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--paper-warm);
+  border: 1px solid rgba(184, 132, 70, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.equipment-chip.active .equipment-chip-icon {
+  background: #fcf9f3;
+  border-color: var(--brass-500);
+}
+
+.equipment-chip-all-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--paper-warm);
+  color: var(--brass-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
+
+.equipment-chip.active .equipment-chip-all-dot {
+  background: var(--brass-600);
+  color: #fcf9f3;
+}
+
+.equipment-chip-name {
+  letter-spacing: 0.01em;
+}
+
+.equipment-chip-count {
+  font-size: 0.7rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--paper-warm);
+  color: var(--espresso-600);
+}
+
+.equipment-chip.active .equipment-chip-count {
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--primary-btn-fg);
+}
+
+/* Sub-filter Compact Metadata Bar */
+.gallery-subfilter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding-top: 2px;
+}
+
+.gallery-subfilter-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.subfilter-tag {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--espresso-500);
+  margin-right: 2px;
 }
 
 /* ==================== Specimen Detail Modal ==================== */
@@ -2234,9 +2405,9 @@ input[type='range'].museum-range::-webkit-slider-thumb:hover {
 }
 
 .calc-preset-btn.active {
-  background: var(--espresso-950);
-  color: var(--paper-surface);
-  border-color: var(--espresso-950);
+  background: var(--primary-btn-bg);
+  color: var(--primary-btn-fg);
+  border-color: var(--primary-btn-bg);
 }
 
 .calc-preset-name {
@@ -2990,9 +3161,39 @@ input[type='range'].museum-range::-webkit-slider-thumb:hover {
     gap: 12px;
   }
 
+  .gallery-search-controls {
+    width: 100%;
+  }
+
+  .gallery-sort-select {
+    width: 100%;
+  }
+
   .search-input {
     min-width: 0;
     width: 100%;
+  }
+
+  .equipment-filter-shelf {
+    padding: 10px 12px;
+  }
+
+  .equipment-chip-rail {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .equipment-chip-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .equipment-chip {
+    flex-shrink: 0;
+    padding: 5px 10px 5px 7px;
+    font-size: 0.78rem;
   }
 
   .studio-topbar {

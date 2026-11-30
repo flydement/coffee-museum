@@ -265,6 +265,46 @@ export const EXHIBIT_EXTRAS: Record<string, ExhibitEditorialExtra> = {
     tastingWindow: '放流完毕略温至 58°C，雪山 PB 圆豆的黑醋栗与柑橘蜜感最饱满',
     fortune: '把全部养分凝聚于一处，独一无二的你自会闪耀出众光芒。',
   },
+  'guatemala-huehuetenango-v60': {
+    pairing: '肉桂青苹果派 / 杏仁瓦片酥',
+    tastingWindow: '出杯 62°C 尝清脆青苹果酸甜，降至 52°C 时烤杏仁与红糖尾韵最圆润',
+    fortune: '高处的清风总能吹散迷雾，今天每一步都踏实明朗。',
+  },
+  'yirgacheffe-gedeb-chemex': {
+    pairing: '茉莉白桃慕斯 / 清甜海盐曲奇',
+    tastingWindow: '稍微放凉至 55°C 慢啜，水晶茶感与白桃茉莉香如山泉般清晰',
+    fortune: '澄澈的视角能看见最细腻的美好，灵感正在轻盈降临。',
+  },
+  'hue-ca-phe-muoi-phin': {
+    pairing: '海盐焦糖布朗尼 / 越式奶油小羊角',
+    tastingWindow: '严禁搅拌先大口直饮，一口穿过微咸厚奶霜邂逅浓甜滴漏黑咖',
+    fortune: '恰到好处的一点点反差，往往能酿出最令人难忘的惊喜。',
+  },
+  'hojicha-espresso-latte': {
+    pairing: '栗子蒙布朗蛋糕 / 焙茶红豆铜锣烧',
+    tastingWindow: '58°C 趁热连同轻筛焙茶微泡小口细品，炭焙栗香与焦糖奶甜最温柔',
+    fortune: '放慢火候细细烘焙的日子，总会散发出最安心的暖香。',
+  },
+  'vietnam-coconut-smoothie-phin': {
+    pairing: '香兰椰丝蛋糕 / 烤椰片脆饼',
+    tastingWindow: '先用小勺舀一口雪白椰奶冰沙蘸黑咖，半融后再搅匀畅饮',
+    fortune: '把烦闷交给夏日海风，今天值得用一场热带小甜品犒劳自己。',
+  },
+  'espresso-romano-cold-sparkle': {
+    pairing: '西西里柠檬杏仁饼 / 70% 柑橘黑巧',
+    tastingWindow: '轻拧柠皮喷油后趁冰爽油脂丰盈三口速饮，瞬间满血重启',
+    fortune: '清爽一击唤醒全部专注力，今天的难题都将迎刃而解！',
+  },
+  'hanoi-bac-xiu-phin': {
+    pairing: '炼乳吐司厚片 / 椰香蛋挞',
+    tastingWindow: '拍照定格三层渐变后自底搅匀，让香浓鲜奶与越南咖丝滑融合',
+    fortune: '不必总是紧绷发力，温柔甜润的节奏同样能走得很远。',
+  },
+  'sumatra-mandheling-frenchpress': {
+    pairing: '黑巧核桃布朗尼 / 烟熏焦糖巴斯克',
+    tastingWindow: '滤压静置后趁 64°C 细品天然脂质包裹的黑巧与甜雪松尾韵',
+    fortune: '沉淀越久越显醇厚，你的耐心与积累正在悄然开花结果。',
+  },
 }
 
 export function getDailyFeaturedIndex(total: number): number {

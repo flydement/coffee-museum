@@ -265,25 +265,23 @@ export default function App() {
 
   const wishlistIds = useMemo(() => new Set(wishlist), [wishlist])
 
-  const handleToggleWishlist = (coffeeId: string) => {
+  const handleToggleWishlist = useCallback((coffeeId: string) => {
     setWishlist((prev) =>
       prev.includes(coffeeId) ? prev.filter((id) => id !== coffeeId) : [...prev, coffeeId]
     )
-  }
+  }, [])
 
-  const handleToggleAmbience = () => {
-    const next = !ambienceOn
-    const actual = setCafeAmbience(next)
-    setAmbienceOn(actual)
-  }
+  const handleToggleAmbience = useCallback(() => {
+    setAmbienceOn((prev) => setCafeAmbience(!prev))
+  }, [])
 
-  const handleToggleTheme = () => {
+  const handleToggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'daylight' ? 'kissaten' : 'daylight'))
-  }
+  }, [])
 
-  const handleToggleSoundMuted = () => {
+  const handleToggleSoundMuted = useCallback(() => {
     setSoundMutedState((prev) => !prev)
-  }
+  }, [])
 
   const handleNavigate = useCallback((view: AppView, nextAtlasSection?: AtlasSection) => {
     setActiveView(view)
@@ -291,7 +289,8 @@ export default function App() {
     if (view === 'atlas' && nextAtlasSection) {
       setAtlasSection(nextAtlasSection)
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
   }, [])
 
   const handleStartBrew = useCallback(

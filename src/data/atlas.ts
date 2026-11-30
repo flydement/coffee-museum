@@ -182,9 +182,9 @@ export const COFFEE_ORIGINS: OriginRegion[] = [
     altitude: '800 – 1,650 m',
     climate: '中部火山高原与南北法式咖啡文化交融',
     varieties: '大叻阿拉比卡 × 邦美蜀精品罗布斯塔拼配',
-    signatureFlavor: '焦糖炼乳 · 提拉米苏蛋奶霜 · 深烘可可',
+    signatureFlavor: '海盐奶霜 · 椰奶冰沙 · 提拉米苏蛋奶霜 · 焦糖炼乳',
     story:
-      '全球第二大咖啡产国。北有 1946 年诞生的丝滑河内焦糖蛋咖啡，南有街头金属 Phin 壶慢滴加冰的西贡冰炼乳滴漏，共同构成独树一帜的南洋浓甜美学。',
+      '全球第二大咖啡产国。一只小巧金属 Phin 越南滴漏壶衍生出河内蛋咖啡、顺化海盐奶霜、西贡冰炼乳、椰奶冰沙与三层白咖啡 Bạc Xỉu 五大南洋传奇。',
     matchKeywords: ['越南'],
   },
   {

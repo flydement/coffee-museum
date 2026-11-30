@@ -1,4 +1,5 @@
 import type { AppView, AtlasSection, CoffeeExhibit } from '../types/coffee'
+import { getEquipmentGroupForMethod } from './equipment.ts'
 
 export interface MuseumShortcutItem {
   id: string
@@ -23,8 +24,8 @@ export const MUSEUM_SHORTCUT_ITEMS: MuseumShortcutItem[] = [
     id: 'hall-gallery',
     kind: 'hall',
     title: '世界咖啡馆藏展厅',
-    subtitle: '52 款永久馆藏检索、筛选与双豆对比',
-    keywords: ['展厅', '全部', '清单', '对比', 'gallery'],
+    subtitle: '60 款永久馆藏按器具 / 烘焙度检索与双豆对比',
+    keywords: ['展厅', '全部', '清单', '对比', '器具', 'gallery'],
     view: 'gallery',
   },
   {
@@ -126,12 +127,30 @@ const SEARCH_SYNONYMS: Record<string, string[]> = {
   bumble: ['大黄蜂', '蜂蜜橙'],
   冰博克: ['eisbock', '厚乳'],
   白桃乌龙: ['peach oolong', '冰摇'],
-  炼乳: ['sua da', '西贡', '越南'],
-  西贡: ['saigon', '越南', '炼乳'],
+  炼乳: ['sua da', 'condensed milk'],
+  西贡: ['saigon', '越南'],
   黄波旁: ['yellow bourbon', '巴西'],
   圆豆: ['peaberry', 'pb', '乞力马扎罗', '坦桑尼亚'],
   乞力马扎罗: ['kilimanjaro', '坦桑尼亚', '圆豆'],
   黑糖: ['brown sugar', '肉桂'],
+  越南壶: ['越南滴漏壶', 'phin', '滴漏'],
+  越南滴漏壶: ['越南壶', 'phin', '滴漏'],
+  法式壶: ['法压壶', '法式压滤壶', 'french press'],
+  法压壶: ['法式壶', '法式压滤壶', 'french press'],
+  意式咖啡机: ['意式机', '半自动', '浓缩'],
+  意式机: ['意式咖啡机', '半自动', '浓缩'],
+  手冲壶: ['v60', 'chemex', '手冲'],
+  海盐咖啡: ['顺化', 'muoi', '海盐奶霜'],
+  顺化: ['muoi', '海盐奶霜', '越南'],
+  椰奶咖啡: ['椰奶冰沙', 'cot dua', '越南'],
+  白咖啡: ['bac xiu', '越南'],
+  焙茶: ['hojicha', '京都', '炭焙'],
+  hojicha: ['焙茶', '京都'],
+  可塔朵: ['cortado'],
+  cortado: ['可塔朵'],
+  果丁丁: ['gedeb', '耶加'],
+  薇薇特南果: ['huehuetenango', '危地马拉'],
+  罗马人: ['romano', '青柠冰浓缩'],
 }
 
 function expandTokenAliases(token: string): string[] {
@@ -156,11 +175,12 @@ export function searchMuseumCatalog(
 
   const scoredExhibits = exhibits
     .map((coffee) => {
+      const equipGroup = getEquipmentGroupForMethod(coffee.method)
       const name = coffee.name.toLowerCase()
       const en = coffee.englishName.toLowerCase()
       const no = coffee.exhibitNo.toLowerCase()
       const origin = coffee.origin.toLowerCase()
-      const method = coffee.methodLabel.toLowerCase()
+      const method = `${coffee.methodLabel} ${equipGroup.label} ${equipGroup.keywords.join(' ')}`.toLowerCase()
       const category = coffee.category.toLowerCase()
       const roast = coffee.roast.toLowerCase()
       const process = coffee.process.toLowerCase()
@@ -192,7 +212,9 @@ export function searchMuseumCatalog(
         if (origin.includes(token)) score += 22
         else if (aliases.some((term) => origin.includes(term))) score += 12
 
-        if (method.includes(token)) score += 20
+        if (method.includes(token)) score += 22
+        else if (aliases.some((term) => method.includes(term))) score += 14
+
         if (process.includes(token) || roast.includes(token)) score += 16
         else if (aliases.some((term) => process.includes(term) || roast.includes(term))) score += 10
       }

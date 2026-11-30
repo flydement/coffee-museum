@@ -1,0 +1,122 @@
+import type { BrewMethod, CoffeeExhibit } from '../types/coffee'
+
+export type EquipmentFilterId =
+  | 'all'
+  | 'pourover'
+  | 'espresso-machine'
+  | 'phin'
+  | 'frenchpress'
+  | 'moka'
+  | 'syphon'
+  | 'clever'
+  | 'aeropress'
+  | 'turkish'
+  | 'cold-bar'
+
+export interface EquipmentFilterGroup {
+  id: Exclude<EquipmentFilterId, 'all'>
+  label: string
+  subtitle: string
+  methods: readonly BrewMethod[]
+  iconMethod: BrewMethod
+  keywords: readonly string[]
+}
+
+export const EQUIPMENT_FILTER_GROUPS: readonly EquipmentFilterGroup[] = [
+  {
+    id: 'pourover',
+    label: '手冲壶',
+    subtitle: 'V60 / Chemex 滤杯',
+    methods: ['v60', 'chemex'],
+    iconMethod: 'v60',
+    keywords: ['手冲壶', '手冲', '滤杯', 'v60', 'chemex', '法兰绒'],
+  },
+  {
+    id: 'espresso-machine',
+    label: '意式咖啡机',
+    subtitle: '9 Bar 浓缩与奶咖',
+    methods: ['espresso', 'milk'],
+    iconMethod: 'milk',
+    keywords: ['意式咖啡机', '意式机', '半自动', '浓缩机', '拉花', 'espresso'],
+  },
+  {
+    id: 'phin',
+    label: '越南滴漏壶',
+    subtitle: 'Phin 金属慢滴',
+    methods: ['phin'],
+    iconMethod: 'phin',
+    keywords: ['越南壶', '越南滴漏壶', '滴漏壶', 'phin', '越南', '顺化', '西贡', '河内'],
+  },
+  {
+    id: 'frenchpress',
+    label: '法式压滤壶',
+    subtitle: '全浸泡金属滤网',
+    methods: ['frenchpress'],
+    iconMethod: 'frenchpress',
+    keywords: ['法式壶', '法压壶', '法式压滤壶', 'french press', '压滤'],
+  },
+  {
+    id: 'cold-bar',
+    label: '冰滴 / 特调杯',
+    subtitle: '冷萃、Dirty 与冰摇',
+    methods: ['coldbrew', 'dirty', 'iced'],
+    iconMethod: 'dirty',
+    keywords: ['冰滴', '冷萃壶', '雪克壶', '冰摇', '特调', 'dirty'],
+  },
+  {
+    id: 'moka',
+    label: '意式摩卡壶',
+    subtitle: '经典八角微压',
+    methods: ['moka'],
+    iconMethod: 'moka',
+    keywords: ['摩卡壶', '八角壶', 'moka'],
+  },
+  {
+    id: 'syphon',
+    label: '复古虹吸壶',
+    subtitle: '真空明火剧场',
+    methods: ['syphon'],
+    iconMethod: 'syphon',
+    keywords: ['虹吸壶', '虹吸', '赛风壶', 'syphon'],
+  },
+  {
+    id: 'clever',
+    label: '聪明杯',
+    subtitle: '底阀浸泡零翻车',
+    methods: ['clever'],
+    iconMethod: 'clever',
+    keywords: ['聪明杯', 'clever', '底阀'],
+  },
+  {
+    id: 'aeropress',
+    label: '爱乐压',
+    subtitle: '空气压力快萃',
+    methods: ['aeropress'],
+    iconMethod: 'aeropress',
+    keywords: ['爱乐压', 'aeropress'],
+  },
+  {
+    id: 'turkish',
+    label: '土耳其铜壶',
+    subtitle: 'Cezve 明火慢煮',
+    methods: ['turkish'],
+    iconMethod: 'turkish',
+    keywords: ['土耳其壶', '土耳其铜壶', '铜壶', 'cezve'],
+  },
+] as const
+
+export function getEquipmentGroupForMethod(method: BrewMethod): EquipmentFilterGroup {
+  return (
+    EQUIPMENT_FILTER_GROUPS.find((g) => g.methods.includes(method)) ??
+    EQUIPMENT_FILTER_GROUPS[0]
+  )
+}
+
+export function matchesEquipmentFilter(
+  coffee: Pick<CoffeeExhibit, 'method'>,
+  filterId: EquipmentFilterId
+): boolean {
+  if (filterId === 'all') return true
+  const group = EQUIPMENT_FILTER_GROUPS.find((g) => g.id === filterId)
+  return group ? group.methods.includes(coffee.method) : true
+}

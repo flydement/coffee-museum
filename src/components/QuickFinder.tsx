@@ -51,15 +51,25 @@ export function QuickFinder({
 
   useEffect(() => {
     if (!open) return
+    document.body.classList.add('modal-open')
     const timer = window.setTimeout(() => {
       inputRef.current?.focus()
     }, 20)
-    return () => window.clearTimeout(timer)
+    return () => {
+      document.body.classList.remove('modal-open')
+      window.clearTimeout(timer)
+    }
   }, [open])
+
+  const handleClose = () => {
+    setQuery('')
+    setActiveIndex(0)
+    onClose()
+  }
 
   const executeRow = (row: FlatRow) => {
     playGentleChime('tick')
-    onClose()
+    handleClose()
     if (row.kind === 'exhibit') {
       onInspectCoffee(row.coffee)
     } else {
@@ -72,6 +82,8 @@ export function QuickFinder({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
+        setQuery('')
+        setActiveIndex(0)
         onClose()
         return
       }
@@ -89,6 +101,8 @@ export function QuickFinder({
         const target = flatRows[safeActiveIndex]
         if (target) {
           playGentleChime('tick')
+          setQuery('')
+          setActiveIndex(0)
           onClose()
           if (target.kind === 'exhibit') {
             onInspectCoffee(target.coffee)
@@ -111,7 +125,7 @@ export function QuickFinder({
       aria-modal="true"
       aria-label="全馆速查检索台"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target === e.currentTarget) handleClose()
       }}
     >
       <div className="quick-finder-modal">
@@ -122,7 +136,7 @@ export function QuickFinder({
             id="quick-finder-input"
             type="search"
             className="quick-finder-input"
-            placeholder="搜索 52 款咖啡展品、产区、风味词或工具（如 云南百花蜜 / 莫扎特 / 大黄蜂 / 冰博克）…"
+            placeholder="搜索 60 款咖啡展品、器具或产区（如 越南壶 / 法式壶 / 意式机 / 顺化海盐）…"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -133,7 +147,7 @@ export function QuickFinder({
             type="button"
             className="btn btn-ghost btn-sm"
             style={{ padding: '4px 9px', fontSize: '0.75rem' }}
-            onClick={onClose}
+            onClick={handleClose}
           >
             ESC
           </button>

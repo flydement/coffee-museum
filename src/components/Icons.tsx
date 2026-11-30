@@ -192,14 +192,16 @@ export function CupEmblem({
   method,
   liquid,
   crema,
+  size = 38,
 }: {
   method: BrewMethod
   liquid: string
   crema: string
+  size?: number
 }) {
   if (method === 'v60') {
     return (
-      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <path d="M10 9H30L23 20H17L10 9Z" stroke="#3E2A20" strokeWidth="1.8" fill="#FCF9F3" />
         <path d="M13 13H27L22.5 19.5H17.5L13 13Z" fill={liquid} opacity="0.85" />
         <path d="M14 21H26L29 32C29 33.7 27.7 35 26 35H14C12.3 35 11 33.7 11 32L14 21Z" stroke="#3E2A20" strokeWidth="1.8" fill="#FCF9F3" />
@@ -211,7 +213,7 @@ export function CupEmblem({
 
   if (method === 'chemex') {
     return (
-      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <path d="M11 7H29L23.5 18L29.5 32.5C29.8 33.8 28.8 35 27.4 35H12.6C11.2 35 10.2 33.8 10.5 32.5L16.5 18L11 7Z" fill="#FCF9F3" stroke="#3E2A20" strokeWidth="1.8" strokeLinejoin="round" />
         <path d="M13.5 26H26.5L28.8 32.5C29 33.5 28.2 34.2 27.2 34.2H12.8C11.8 34.2 11 33.5 11.2 32.5L13.5 26Z" fill={liquid} />
         <rect x="15" y="16" width="10" height="5.5" rx="1.5" fill="#B57A42" stroke="#3E2A20" strokeWidth="1.4" />
@@ -222,7 +224,7 @@ export function CupEmblem({
 
   if (method === 'frenchpress') {
     return (
-      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <rect x="11" y="10" width="17" height="24" rx="2.5" fill="#FCF9F3" stroke="#3E2A20" strokeWidth="1.8" />
         <rect x="12" y="18" width="15" height="15" rx="1.5" fill={liquid} />
         <line x1="19.5" y1="5" x2="19.5" y2="22" stroke="#3E2A20" strokeWidth="1.8" strokeLinecap="round" />
@@ -235,7 +237,7 @@ export function CupEmblem({
 
   if (method === 'aeropress') {
     return (
-      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <rect x="14" y="6" width="12" height="10" rx="1.5" fill="#D8CEBE" stroke="#3E2A20" strokeWidth="1.7" />
         <rect x="12.5" y="15" width="15" height="12" rx="1.5" fill="#EFE7D8" stroke="#3E2A20" strokeWidth="1.8" />
         <rect x="14" y="19" width="12" height="7" fill={liquid} opacity="0.9" />
@@ -247,7 +249,7 @@ export function CupEmblem({
 
   if (method === 'dirty' || method === 'coldbrew' || method === 'iced') {
     return (
-      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <path d="M12 8H28L26.2 33C26.1 34.2 25.1 35 24 35H16C14.9 35 13.9 34.2 13.8 33L12 8Z" stroke="#3E2A20" strokeWidth="1.8" fill="#FCF9F3" />
         <path d="M13.5 21H26.5L25.6 33C25.5 33.7 24.9 34.2 24.1 34.2H15.9C15.1 34.2 14.5 33.7 14.4 33L13.5 21Z" fill={crema} />
         <path d="M12.8 14H27.2L26.5 22.5H13.5L12.8 14Z" fill={liquid} opacity="0.92" />
@@ -258,7 +260,7 @@ export function CupEmblem({
 
   if (method === 'moka') {
     return (
-      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <path d="M13 10H27L24.5 21H15.5L13 10Z" fill="#EFE7D8" stroke="#3E2A20" strokeWidth="1.8" strokeLinejoin="round" />
         <path d="M15.5 21H24.5L27.5 34H12.5L15.5 21Z" fill={crema} fillOpacity="0.45" stroke="#3E2A20" strokeWidth="1.8" strokeLinejoin="round" />
         <path d="M16 10L20 6L24 10" stroke="#3E2A20" strokeWidth="1.7" strokeLinejoin="round" />
@@ -269,7 +271,7 @@ export function CupEmblem({
 
   if (method === 'syphon') {
     return (
-      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <rect x="13" y="6" width="14" height="12" rx="4" fill="#FCF9F3" stroke="#3E2A20" strokeWidth="1.7" />
         <rect x="14" y="11" width="12" height="6" rx="2" fill={liquid} opacity="0.88" />
         <line x1="20" y1="18" x2="20" y2="27" stroke="#3E2A20" strokeWidth="1.8" />
@@ -282,7 +284,7 @@ export function CupEmblem({
 
   if (method === 'turkish') {
     return (
-      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <path d="M11 15H24L26.5 32C26.5 33.4 25.4 34.5 24 34.5H11C9.6 34.5 8.5 33.4 8.5 32L11 15Z" fill="#C98A49" stroke="#3E2A20" strokeWidth="1.8" strokeLinejoin="round" />
         <ellipse cx="17.5" cy="15" rx="6.5" ry="2.2" fill={crema} stroke="#3E2A20" strokeWidth="1.4" />
         <path d="M24 17.5L35 11.5" stroke="#3E2A20" strokeWidth="2.4" strokeLinecap="round" />
@@ -293,7 +295,7 @@ export function CupEmblem({
 
   if (method === 'phin') {
     return (
-      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <rect x="13" y="8" width="14" height="10" rx="1.5" fill="#D5CCC0" stroke="#3E2A20" strokeWidth="1.7" />
         <line x1="10" y1="18" x2="30" y2="18" stroke="#3E2A20" strokeWidth="2" strokeLinecap="round" />
         <line x1="17" y1="6" x2="23" y2="6" stroke="#3E2A20" strokeWidth="1.8" strokeLinecap="round" />
@@ -306,7 +308,7 @@ export function CupEmblem({
 
   if (method === 'clever') {
     return (
-      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <path d="M9 8H29L25.5 21H12.5L9 8Z" fill="#FCF9F3" stroke="#3E2A20" strokeWidth="1.8" strokeLinejoin="round" />
         <path d="M11 13H27L24.8 20.2H13.2L11 13Z" fill={liquid} opacity="0.88" />
         <path d="M27.5 11H31C32.2 11 33 12 32.8 13.4L31.5 17.5H26.5" stroke="#3E2A20" strokeWidth="1.6" strokeLinecap="round" />
@@ -317,7 +319,7 @@ export function CupEmblem({
   }
 
   return (
-    <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
       <path d="M8 14H27V22C27 27.523 22.523 32 17 32C11.477 32 8 27.523 8 22V14Z" fill={liquid} stroke="#3E2A20" strokeWidth="1.8" />
       <ellipse cx="17.5" cy="14.5" rx="9" ry="2.8" fill={crema} stroke="#3E2A20" strokeWidth="1.3" />
       <path d="M27 16.5H30.2C32.2 16.5 33.5 18 33.5 20C33.5 22 32.2 23.5 30.2 23.5H27" stroke="#3E2A20" strokeWidth="1.8" strokeLinecap="round" />

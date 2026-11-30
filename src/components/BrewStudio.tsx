@@ -356,12 +356,23 @@ export function BrewStudio({
     return pastSec + curElapsed
   }, [coffee.steps, currentStep.durationSec, remainingSec, stepIndex])
 
+  const copyRecipeTimerRef = useRef<number | null>(null)
+  const copyLinkTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyRecipeTimerRef.current) window.clearTimeout(copyRecipeTimerRef.current)
+      if (copyLinkTimerRef.current) window.clearTimeout(copyLinkTimerRef.current)
+    }
+  }, [])
+
   const handleCopyStudioRecipe = async () => {
     const ok = await copyTextToClipboard(formatRecipeShareText(coffee, servings, tastePreset))
     if (ok) {
       if (!soundMuted) playGentleChime('tick')
       setCopiedRecipe(true)
-      window.setTimeout(() => setCopiedRecipe(false), 2200)
+      if (copyRecipeTimerRef.current) window.clearTimeout(copyRecipeTimerRef.current)
+      copyRecipeTimerRef.current = window.setTimeout(() => setCopiedRecipe(false), 2200)
     }
   }
 
@@ -371,7 +382,8 @@ export function BrewStudio({
     if (ok) {
       if (!soundMuted) playGentleChime('tick')
       setCopiedLink(true)
-      window.setTimeout(() => setCopiedLink(false), 2200)
+      if (copyLinkTimerRef.current) window.clearTimeout(copyLinkTimerRef.current)
+      copyLinkTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2200)
     }
   }
 
@@ -457,6 +469,20 @@ export function BrewStudio({
     return renderPostcardDataUrl(previewRecord, postcardTheme)
   }, [isComplete, postcardTheme, previewRecord])
 
+  const groupedStudioExhibits = useMemo(() => {
+    const groups: { label: string; items: CoffeeExhibit[] }[] = [
+      { label: '手冲黑咖', items: [] },
+      { label: '意式奶咖', items: [] },
+      { label: '冰爽特调', items: [] },
+      { label: '复古器具', items: [] },
+    ]
+    for (const item of COFFEE_EXHIBITS) {
+      const target = groups.find((g) => g.label === item.category)
+      if (target) target.items.push(item)
+    }
+    return groups
+  }, [])
+
   return (
     <div className="view-enter">
       {/* Studio Top Bar */}
@@ -479,10 +505,14 @@ export function BrewStudio({
                 if (found) onChangeCoffee(found)
               }}
             >
-              {COFFEE_EXHIBITS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.exhibitNo} · {c.name}
-                </option>
+              {groupedStudioExhibits.map((group) => (
+                <optgroup key={group.label} label={`${group.label}（${group.items.length} 款）`}>
+                  {group.items.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.exhibitNo} · {c.name}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>

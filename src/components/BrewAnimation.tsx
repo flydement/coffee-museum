@@ -1014,21 +1014,42 @@ export function BrewAnimation({
     )
   }
 
-  // 9. Vietnamese Phin Metal Drip Filter (Hanoi Egg Coffee & Saigon Iced Condensed Milk)
+  // 9. Vietnamese Phin Metal Drip Filter (Egg Coffee / Saigon Iced / Hue Salted Cream / Coconut Smoothie / 3-Layer Bac Xiu)
   if (coffee.method === 'phin') {
     const isIcedSuaDa = coffee.id === 'saigon-ca-phe-sua-da'
+    const isSaltedMuoi = coffee.id === 'hue-ca-phe-muoi-phin'
+    const isCoconutPhin = coffee.id === 'vietnam-coconut-smoothie-phin'
+    const isBacXiu = coffee.id === 'hanoi-bac-xiu-phin'
+    const isColdVariant = isIcedSuaDa || isSaltedMuoi || isCoconutPhin || isBacXiu
     const isFinished = step.phase === 'finish'
+    const isAssembling = step.phase === 'assemble'
     const isWhipping = step.phase === 'milk'
-    const showPhinOnCup = !isFinished && !isWhipping
+    const showPhinOnCup = !isFinished && !isWhipping && !isAssembling
     const coffeeH = isIcedSuaDa
       ? isFinished
         ? 84
         : step.phase === 'prep'
           ? 0
           : Math.round((Math.min(fillPercent, 74) / 100) * 96)
-      : Math.round((Math.min(fillPercent, 65) / 100) * 102)
+      : isSaltedMuoi
+        ? step.phase === 'prep'
+          ? 0
+          : isFinished
+            ? 64
+            : Math.round((Math.min(fillPercent, 68) / 100) * 92)
+        : isCoconutPhin
+          ? isFinished || isAssembling
+            ? 44
+            : Math.round((Math.min(fillPercent, 55) / 100) * 86)
+          : isBacXiu
+            ? isFinished
+              ? 28
+              : isAssembling
+                ? 0
+                : Math.round((Math.min(fillPercent, 52) / 100) * 84)
+            : Math.round((Math.min(fillPercent, 65) / 100) * 102)
     const coffeeY = 232 - coffeeH
-    const showEggFoam = !isIcedSuaDa && (isFinished || isWhipping)
+    const showEggFoam = !isColdVariant && (isFinished || isWhipping)
 
     return (
       <svg
@@ -1036,9 +1057,15 @@ export function BrewAnimation({
         width="100%"
         style={{ maxWidth: 340 }}
         aria-label={
-          isIcedSuaDa
-            ? '越南滴漏壶与西贡冰炼乳咖啡实时演示'
-            : '越南滴漏壶与河内蛋咖啡实时演示'
+          isSaltedMuoi
+            ? '越南滴漏壶与顺化海盐奶霜咖啡实时演示'
+            : isCoconutPhin
+              ? '越南滴漏壶与西贡椰奶冰沙咖啡实时演示'
+              : isBacXiu
+                ? '越南滴漏壶与西贡白咖啡三层渐变实时演示'
+                : isIcedSuaDa
+                  ? '越南滴漏壶与西贡冰炼乳咖啡实时演示'
+                  : '越南滴漏壶与河内蛋咖啡实时演示'
         }
       >
         <defs>
@@ -1053,11 +1080,11 @@ export function BrewAnimation({
           cy="242"
           rx="76"
           ry="10"
-          fill={isIcedSuaDa ? '#D5BE9A' : '#EFE7D8'}
-          stroke={isIcedSuaDa ? '#7A5B47' : '#B88446'}
+          fill={isColdVariant ? '#D5BE9A' : '#EFE7D8'}
+          stroke={isColdVariant ? '#7A5B47' : '#B88446'}
           strokeWidth="2"
         />
-        {!isIcedSuaDa && <ellipse cx="160" cy="240" rx="58" ry="6" fill="#D6E6EE" opacity="0.6" />}
+        {!isColdVariant && <ellipse cx="160" cy="240" rx="58" ry="6" fill="#D6E6EE" opacity="0.6" />}
 
         {/* Lower Heatproof Glass Cup */}
         <path
@@ -1068,67 +1095,129 @@ export function BrewAnimation({
         />
 
         <g clipPath="url(#phin-cup-clip)">
-          {/* Rich Vietnamese Dark Drip Coffee (or caramel mixed iced coffee on finish) */}
-          {coffeeH > 0 && (
-            <rect
-              x="108"
-              y={coffeeY}
-              width="104"
-              height={coffeeH + 12}
-              fill={isIcedSuaDa && isFinished ? '#7C4B2A' : liquid}
-              style={{ transition: 'y 0.4s linear, height 0.4s linear, fill 0.4s ease' }}
-            />
-          )}
-          {/* Thick Sweetened Condensed Milk Base for Saigon Cà Phê Sữa Đá */}
-          {isIcedSuaDa && !isFinished && (
+          {/* Bac Xiu 3-layer cold glass: condensed milk base + tall fresh milk + top Phin coffee */}
+          {isBacXiu && (isAssembling || isFinished) ? (
             <>
-              <rect x="108" y="210" width="104" height="32" fill="#F5E5C8" />
-              <path
-                d="M108 210 Q134 205 160 210 T212 209 V216 H108 Z"
-                fill="#FAF0DC"
-                opacity="0.92"
-              />
+              {/* Fresh white milk middle layer */}
+              <rect x="108" y="164" width="104" height="52" fill="#FCF8F0" />
+              {/* Sweet condensed milk base */}
+              <rect x="108" y="214" width="104" height="28" fill="#F2DCBA" />
+              {/* Floating Phin dark coffee crown on finish */}
+              {isFinished && (
+                <path
+                  d="M108 144 H212 V170 Q186 178 160 171 T108 173 Z"
+                  fill={liquid}
+                  opacity="0.95"
+                  style={{ transition: 'all 0.45s ease' }}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              {/* Rich Vietnamese Dark Drip Coffee (or caramel mixed iced coffee on finish) */}
+              {coffeeH > 0 && (
+                <rect
+                  x="108"
+                  y={coffeeY}
+                  width="104"
+                  height={coffeeH + 12}
+                  fill={(isIcedSuaDa || isSaltedMuoi) && isFinished ? '#7C4B2A' : liquid}
+                  style={{ transition: 'y 0.4s linear, height 0.4s linear, fill 0.4s ease' }}
+                />
+              )}
+              {/* Thick Sweetened Condensed Milk Base */}
+              {(isIcedSuaDa || isSaltedMuoi) && !isFinished && (
+                <>
+                  <rect x="108" y="210" width="104" height="32" fill="#F5E5C8" />
+                  <path
+                    d="M108 210 Q134 205 160 210 T212 209 V216 H108 Z"
+                    fill="#FAF0DC"
+                    opacity="0.92"
+                  />
+                </>
+              )}
             </>
           )}
-          {/* Translucent Ice Cubes for Saigon Iced Coffee Finish */}
-          {isIcedSuaDa && step.hasIce && (
-            <g opacity="0.78">
+
+          {/* Coconut Smoothie Dome for Saigon Cà Phê Cốt Dừa */}
+          {isCoconutPhin && (isAssembling || isFinished) && (
+            <g>
+              <path
+                d="M116 196 Q134 152 160 148 Q186 152 204 196 Q184 208 160 206 Q136 208 116 196 Z"
+                fill="#FAF6EE"
+                stroke="#E4DAC6"
+                strokeWidth="1.6"
+              />
+              {isFinished && (
+                <g fill="#B97B3A" opacity="0.88">
+                  <ellipse cx="146" cy="166" rx="4.5" ry="1.8" transform="rotate(-15 146 166)" />
+                  <ellipse cx="164" cy="160" rx="5" ry="1.8" transform="rotate(12 164 160)" />
+                  <ellipse cx="174" cy="172" rx="4.2" ry="1.6" transform="rotate(-8 174 172)" />
+                  <ellipse cx="155" cy="176" rx="4" ry="1.6" transform="rotate(20 155 176)" />
+                </g>
+              )}
+            </g>
+          )}
+
+          {/* Thick Snow-White Salted Cream Foam Crown for Hue Cà Phê Muối */}
+          {isSaltedMuoi && isFinished && (
+            <>
+              <path
+                d="M108 144 H212 V174 Q186 184 160 176 T108 178 Z"
+                fill="#FAF4E8"
+                style={{ transition: 'all 0.45s ease' }}
+              />
+              {/* Delicate Sea-Salt Crystals & Cocoa Flecks */}
+              <g fill="#D5B58A" opacity="0.85">
+                <circle cx="140" cy="154" r="1.8" />
+                <circle cx="155" cy="151" r="2.1" />
+                <circle cx="170" cy="155" r="1.9" />
+                <circle cx="162" cy="161" r="1.6" />
+                <circle cx="148" cy="160" r="1.5" />
+              </g>
+            </>
+          )}
+
+          {/* Translucent Ice Cubes for Iced Phin Variants */}
+          {isColdVariant && !isCoconutPhin && step.hasIce && (
+            <g opacity="0.76">
               <rect
                 x="126"
-                y="156"
-                width="24"
-                height="24"
-                rx="4"
-                transform="rotate(-12 138 168)"
-                fill="#FFFFFF"
-                stroke="#B6CAD2"
-                strokeWidth="1.5"
-              />
-              <rect
-                x="162"
-                y="166"
-                width="25"
-                height="25"
-                rx="4"
-                transform="rotate(14 174 178)"
-                fill="#FFFFFF"
-                stroke="#B6CAD2"
-                strokeWidth="1.5"
-              />
-              <rect
-                x="138"
-                y="192"
+                y={isSaltedMuoi && isFinished ? 182 : 158}
                 width="22"
                 height="22"
                 rx="4"
-                transform="rotate(8 149 203)"
+                transform="rotate(-12 138 172)"
                 fill="#FFFFFF"
                 stroke="#B6CAD2"
-                strokeWidth="1.5"
+                strokeWidth="1.4"
+              />
+              <rect
+                x="162"
+                y={isSaltedMuoi && isFinished ? 188 : 168}
+                width="23"
+                height="23"
+                rx="4"
+                transform="rotate(14 174 182)"
+                fill="#FFFFFF"
+                stroke="#B6CAD2"
+                strokeWidth="1.4"
+              />
+              <rect
+                x="140"
+                y="196"
+                width="20"
+                height="20"
+                rx="4"
+                transform="rotate(8 150 206)"
+                fill="#FFFFFF"
+                stroke="#B6CAD2"
+                strokeWidth="1.4"
               />
             </g>
           )}
-          {/* Lush Golden Whipped Egg-Yolk Cream Topping */}
+
+          {/* Lush Golden Whipped Egg-Yolk Cream Topping (Hanoi Egg Coffee) */}
           {showEggFoam && (
             <path
               d={`M108 ${coffeeY - (isFinished ? 40 : 20)} H212 V${coffeeY + 6} Q184 ${coffeeY + 14} 160 ${coffeeY + 8} T108 ${coffeeY + 10} Z`}
@@ -1137,7 +1226,7 @@ export function BrewAnimation({
             />
           )}
           {/* Cocoa dust garnish on finish (Hanoi Egg Coffee only) */}
-          {!isIcedSuaDa && isFinished && (
+          {!isColdVariant && isFinished && (
             <g fill="#5C3118" opacity="0.72">
               <circle cx="142" cy={coffeeY - 28} r="2.2" />
               <circle cx="156" cy={coffeeY - 32} r="2.5" />
