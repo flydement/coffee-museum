@@ -1,4 +1,5 @@
 import type { CoffeeExhibit, FlavorPreference } from '../types/coffee'
+import { EXPANSION_COFFEE_EXHIBITS } from './coffeesExpansion'
 
 export const MOOD_FLAVOR_OPTIONS = [
   { id: '花果清香', label: '花果清香', desc: '茉莉、柑橘、白桃与茶感' },
@@ -6009,6 +6010,7 @@ export const COFFEE_EXHIBITS: CoffeeExhibit[] = [
       },
     ],
   },
+  ...EXPANSION_COFFEE_EXHIBITS,
 ]
 
 

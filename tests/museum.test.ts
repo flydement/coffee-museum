@@ -39,18 +39,21 @@ import { buildMuseumHash, parseMuseumHash } from '../src/utils/router.ts'
 import { searchMuseumCatalog } from '../src/utils/search.ts'
 
 describe('Coffee Museum Catalog & Data Integrity', () => {
-  it('has 60 unique exhibits (15 per category) with valid steps, moods, and editorial extras', () => {
-    assert.equal(COFFEE_EXHIBITS.length, 60)
+  it('has 150 unique exhibits across 4 categories with valid steps, moods, and editorial extras', () => {
+    assert.equal(COFFEE_EXHIBITS.length, 150)
     const ids = new Set<string>()
     const nos = new Set<string>()
+    const names = new Set<string>()
     const categoryCounts = new Map<string, number>()
     const validMoods = new Set<string>(MOOD_FLAVOR_OPTIONS.map((m) => m.id))
 
     for (const coffee of COFFEE_EXHIBITS) {
       assert.ok(!ids.has(coffee.id), `Duplicate exhibit id: ${coffee.id}`)
       assert.ok(!nos.has(coffee.exhibitNo), `Duplicate exhibitNo: ${coffee.exhibitNo}`)
+      assert.ok(!names.has(coffee.name), `Duplicate exhibit name: ${coffee.name}`)
       ids.add(coffee.id)
       nos.add(coffee.exhibitNo)
+      names.add(coffee.name)
       categoryCounts.set(coffee.category, (categoryCounts.get(coffee.category) ?? 0) + 1)
 
       // Every exhibit must have editorial pairing/fortune metadata
@@ -82,32 +85,40 @@ describe('Coffee Museum Catalog & Data Integrity', () => {
       }
     }
 
-    assert.equal(categoryCounts.get('手冲黑咖'), 15)
-    assert.equal(categoryCounts.get('意式奶咖'), 15)
-    assert.equal(categoryCounts.get('冰爽特调'), 15)
-    assert.equal(categoryCounts.get('复古器具'), 15)
+    assert.equal(categoryCounts.get('手冲黑咖'), 38)
+    assert.equal(categoryCounts.get('意式奶咖'), 37)
+    assert.equal(categoryCounts.get('冰爽特调'), 38)
+    assert.equal(categoryCounts.get('复古器具'), 37)
   })
 
-  it('covers 14 distinct brew methods, 10 equipment filter groups, 5 Vietnamese Phin drinks, and v5.8 exhibits', () => {
+  it('covers 14 distinct brew methods, 10 richly populated equipment filter groups, 10 Vietnamese Phin drinks, and v6.0 exhibits', () => {
     const methods = new Set(COFFEE_EXHIBITS.map((c) => c.method))
     assert.equal(methods.size, 14)
 
-    // Verify EQUIPMENT_FILTER_GROUPS partition all 14 brew methods cleanly with >= 1 exhibit each
+    // Verify EQUIPMENT_FILTER_GROUPS partition all 14 brew methods cleanly and sum to 150
     assert.equal(EQUIPMENT_FILTER_GROUPS.length, 10)
     const coveredMethods = new Set<string>()
+    let totalMatched = 0
     for (const group of EQUIPMENT_FILTER_GROUPS) {
       for (const m of group.methods) {
         assert.ok(!coveredMethods.has(m), `Duplicate method ${m} across equipment groups`)
         coveredMethods.add(m)
       }
       const matched = COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, group.id))
-      assert.ok(matched.length >= 1, `Equipment filter ${group.id} matches 0 exhibits`)
+      assert.ok(matched.length >= 3, `Equipment filter ${group.id} matches fewer than 3 exhibits (${matched.length})`)
+      totalMatched += matched.length
     }
     assert.equal(coveredMethods.size, 14)
+    assert.equal(totalMatched, 150)
 
-    // Verify 5 Vietnamese Phin exhibits
-    const phinExhibits = COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'phin'))
-    assert.equal(phinExhibits.length, 5)
+    // Verify key equipment group counts
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'phin')).length, 10)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'frenchpress')).length, 6)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'moka')).length, 5)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'syphon')).length, 5)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'clever')).length, 5)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'aeropress')).length, 5)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'turkish')).length, 3)
     assert.equal(getEquipmentGroupForMethod('phin').label, '越南滴漏壶')
 
     const yunnanHoney = COFFEE_EXHIBITS.find((c) => c.id === 'yunnan-puer-wildflower-honey')
@@ -116,20 +127,20 @@ describe('Coffee Museum Catalog & Data Integrity', () => {
     assert.equal(yunnanHoney.category, '手冲黑咖')
     assert.ok(yunnanHoney.process.includes('蜜处理'))
 
-    const v58Ids = [
-      'guatemala-huehuetenango-v60',
-      'yirgacheffe-gedeb-chemex',
-      'hue-ca-phe-muoi-phin',
-      'hojicha-espresso-latte',
-      'vietnam-coconut-smoothie-phin',
-      'espresso-romano-cold-sparkle',
-      'hanoi-bac-xiu-phin',
-      'sumatra-mandheling-frenchpress',
+    const v60SampleIds = [
+      'honduras-sherry-cask-v60',
+      'taiwan-alishan-geisha-v60',
+      'colombia-huila-decaf-v60',
+      'black-sesame-velvet-latte',
+      'nitro-velvet-cold-brew',
+      'japanese-coffee-jelly-latte',
+      'vietnam-yogurt-ca-phe-sua-chua',
+      'cuban-cafecito-moka-espuma',
     ]
-    for (const id of v58Ids) {
+    for (const id of v60SampleIds) {
       assert.ok(
         COFFEE_EXHIBITS.some((c) => c.id === id),
-        `Missing expected v5.8 exhibit ${id}`
+        `Missing expected v6.0 exhibit ${id}`
       )
     }
 
@@ -375,12 +386,12 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
       'melbourne-magic-coffee'
     )
     assert.equal(
-      searchMuseumCatalog('越南壶', COFFEE_EXHIBITS, 10).exhibits.filter((c) => c.method === 'phin').length,
-      5
+      searchMuseumCatalog('越南壶', COFFEE_EXHIBITS, 20).exhibits.filter((c) => c.method === 'phin').length,
+      10
     )
     assert.equal(
-      searchMuseumCatalog('法式壶', COFFEE_EXHIBITS, 10).exhibits.filter((c) => c.method === 'frenchpress').length,
-      2
+      searchMuseumCatalog('法式壶', COFFEE_EXHIBITS, 20).exhibits.filter((c) => c.method === 'frenchpress').length,
+      6
     )
     assert.equal(
       searchMuseumCatalog('顺化海盐', COFFEE_EXHIBITS).exhibits[0]?.id,
@@ -391,12 +402,39 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
       'vietnam-coconut-smoothie-phin'
     )
     assert.equal(
-      searchMuseumCatalog('白咖啡', COFFEE_EXHIBITS).exhibits[0]?.id,
-      'hanoi-bac-xiu-phin'
-    )
-    assert.equal(
       searchMuseumCatalog('焙茶', COFFEE_EXHIBITS).exhibits[0]?.id,
       'hojicha-espresso-latte'
+    )
+    assert.equal(
+      searchMuseumCatalog('雪莉桶', COFFEE_EXHIBITS).exhibits[0]?.id,
+      'honduras-sherry-cask-v60'
+    )
+    assert.equal(
+      searchMuseumCatalog('阿里山', COFFEE_EXHIBITS).exhibits[0]?.id,
+      'taiwan-alishan-geisha-v60'
+    )
+    assert.equal(
+      searchMuseumCatalog('低因', COFFEE_EXHIBITS).exhibits[0]?.id,
+      'colombia-huila-decaf-v60'
+    )
+    assert.equal(
+      searchMuseumCatalog('黑芝麻', COFFEE_EXHIBITS).exhibits[0]?.id,
+      'black-sesame-velvet-latte'
+    )
+    assert.equal(
+      searchMuseumCatalog('氮气', COFFEE_EXHIBITS).exhibits[0]?.id,
+      'nitro-velvet-cold-brew'
+    )
+    assert.equal(
+      searchMuseumCatalog('咖啡冻', COFFEE_EXHIBITS).exhibits[0]?.id,
+      'japanese-coffee-jelly-latte'
+    )
+    assert.equal(
+      searchMuseumCatalog('古巴', COFFEE_EXHIBITS).exhibits[0]?.id,
+      'cuban-cafecito-moka-espuma'
+    )
+    assert.ok(
+      searchMuseumCatalog('酸奶', COFFEE_EXHIBITS).exhibits.some((c) => c.id === 'vietnam-yogurt-ca-phe-sua-chua')
     )
 
     const byTool = searchMuseumCatalog('风味轮', COFFEE_EXHIBITS)

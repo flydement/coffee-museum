@@ -136,7 +136,7 @@ export function QuickFinder({
             id="quick-finder-input"
             type="search"
             className="quick-finder-input"
-            placeholder="搜索 60 款咖啡展品、器具或产区（如 越南壶 / 法式壶 / 意式机 / 顺化海盐）…"
+            placeholder="搜索 150 款咖啡展品、器具或产区（如 雪莉桶 / 阿里山 / 越南壶 / 黑芝麻 / 氮气冷萃）…"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)

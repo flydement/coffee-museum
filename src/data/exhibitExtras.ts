@@ -1,3 +1,5 @@
+import { EXPANSION_EXHIBIT_EXTRAS } from './coffeesExpansion'
+
 export interface ExhibitEditorialExtra {
   pairing: string
   tastingWindow: string
@@ -305,6 +307,7 @@ export const EXHIBIT_EXTRAS: Record<string, ExhibitEditorialExtra> = {
     tastingWindow: '滤压静置后趁 64°C 细品天然脂质包裹的黑巧与甜雪松尾韵',
     fortune: '沉淀越久越显醇厚，你的耐心与积累正在悄然开花结果。',
   },
+  ...EXPANSION_EXHIBIT_EXTRAS,
 }
 
 export function getDailyFeaturedIndex(total: number): number {

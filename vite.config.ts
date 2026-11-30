@@ -11,7 +11,10 @@ export default defineConfig({
           if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
             return 'vendor-react'
           }
-          if (id.includes('/src/data/coffees.ts')) {
+          if (
+            id.includes('/src/data/coffees.ts') ||
+            id.includes('/src/data/coffeesExpansion.ts')
+          ) {
             return 'data-coffees'
           }
           return undefined

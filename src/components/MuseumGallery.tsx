@@ -50,6 +50,8 @@ type RoastFilter = 'all' | 'light' | 'medium' | 'dark'
 type DifficultyFilter = 'all' | CoffeeExhibit['recipe']['difficulty']
 type SortOption = 'default' | 'acidity' | 'sweetness' | 'body' | 'aroma'
 
+const GALLERY_PAGE_SIZE = 24
+
 export function MuseumGallery({
   inspectedCoffee,
   onInspect,
@@ -66,6 +68,7 @@ export function MuseumGallery({
   const [sortBy, setSortBy] = useState<SortOption>('default')
   const [onlyWishlist, setOnlyWishlist] = useState(false)
   const [search, setSearch] = useState('')
+  const [visibleCount, setVisibleCount] = useState(GALLERY_PAGE_SIZE)
   const deferredSearch = useDeferredValue(search)
 
   // Dual-coffee comparison state (up to 2 IDs)
@@ -190,7 +193,15 @@ export function MuseumGallery({
     setSortBy('default')
     setOnlyWishlist(false)
     setSearch('')
+    setVisibleCount(GALLERY_PAGE_SIZE)
   }
+
+  const visibleExhibits = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount]
+  )
+  const remainingCount = Math.max(0, filtered.length - visibleExhibits.length)
+  const nextBatchSize = Math.min(GALLERY_PAGE_SIZE, remainingCount)
 
   const toggleCompare = (id: string) => {
     setCompareIds((prev) => {
@@ -223,7 +234,10 @@ export function MuseumGallery({
             <button
               type="button"
               className={`filter-pill ${onlyWishlist ? 'active' : ''}`}
-              onClick={() => setOnlyWishlist((w) => !w)}
+              onClick={() => {
+                setOnlyWishlist((w) => !w)
+                setVisibleCount(GALLERY_PAGE_SIZE)
+              }}
             >
               ♥ 想喝清单 ({wishlistIds.size})
             </button>
@@ -245,6 +259,7 @@ export function MuseumGallery({
                 className={`filter-pill ${category === cat ? 'active' : ''}`}
                 onClick={() => {
                   setCategory(cat)
+                  setVisibleCount(GALLERY_PAGE_SIZE)
                   playGentleChime('tick')
                 }}
               >
@@ -258,7 +273,10 @@ export function MuseumGallery({
               id="gallery-sort-select"
               aria-label="展品排序方式"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              onChange={(e) => {
+                setSortBy(e.target.value as SortOption)
+                setVisibleCount(GALLERY_PAGE_SIZE)
+              }}
               className="gallery-sort-select"
             >
               <option value="default">按馆藏编号排序</option>
@@ -272,9 +290,12 @@ export function MuseumGallery({
               id="gallery-search-input"
               type="search"
               className="search-input"
-              placeholder="搜豆名、产区或器具（如 越南壶 / 法压壶）"
+              placeholder="搜豆名、产区或器具（如 雪莉桶 / 越南壶 / 法压壶）"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setVisibleCount(GALLERY_PAGE_SIZE)
+              }}
             />
           </div>
         </div>
@@ -290,7 +311,10 @@ export function MuseumGallery({
                 type="button"
                 className="btn btn-ghost btn-sm"
                 style={{ padding: '2px 8px', fontSize: '0.74rem' }}
-                onClick={() => setEquipmentFilter('all')}
+                onClick={() => {
+                  setEquipmentFilter('all')
+                  setVisibleCount(GALLERY_PAGE_SIZE)
+                }}
               >
                 显示全部器具
               </button>
@@ -303,6 +327,7 @@ export function MuseumGallery({
               className={`equipment-chip ${equipmentFilter === 'all' ? 'active' : ''}`}
               onClick={() => {
                 setEquipmentFilter('all')
+                setVisibleCount(GALLERY_PAGE_SIZE)
                 playGentleChime('tick')
               }}
             >
@@ -321,6 +346,7 @@ export function MuseumGallery({
                   className={`equipment-chip ${active ? 'active' : ''}`}
                   onClick={() => {
                     setEquipmentFilter(active ? 'all' : eq.id)
+                    setVisibleCount(GALLERY_PAGE_SIZE)
                     playGentleChime('tick')
                   }}
                 >
@@ -355,7 +381,10 @@ export function MuseumGallery({
                 type="button"
                 className={`mood-pill ${roastFilter === r.id ? 'active' : ''}`}
                 style={{ padding: '3px 10px', fontSize: '0.76rem' }}
-                onClick={() => setRoastFilter(r.id)}
+                onClick={() => {
+                  setRoastFilter(r.id)
+                  setVisibleCount(GALLERY_PAGE_SIZE)
+                }}
               >
                 {r.label}
               </button>
@@ -377,7 +406,10 @@ export function MuseumGallery({
                 type="button"
                 className={`mood-pill ${tempFilter === t.id ? 'active' : ''}`}
                 style={{ padding: '3px 10px', fontSize: '0.76rem' }}
-                onClick={() => setTempFilter(t.id)}
+                onClick={() => {
+                  setTempFilter(t.id)
+                  setVisibleCount(GALLERY_PAGE_SIZE)
+                }}
               >
                 {t.label}
               </button>
@@ -399,7 +431,10 @@ export function MuseumGallery({
                 type="button"
                 className={`mood-pill ${difficultyFilter === d.id ? 'active' : ''}`}
                 style={{ padding: '3px 10px', fontSize: '0.76rem' }}
-                onClick={() => setDifficultyFilter(d.id)}
+                onClick={() => {
+                  setDifficultyFilter(d.id)
+                  setVisibleCount(GALLERY_PAGE_SIZE)
+                }}
               >
                 {d.label}
               </button>
@@ -425,7 +460,7 @@ export function MuseumGallery({
       )}
 
       <div className="gallery-grid">
-        {filtered.map((coffee) => {
+        {visibleExhibits.map((coffee) => {
           const isUnlocked = unlockedIds.has(coffee.id)
           const wished = wishlistIds.has(coffee.id)
           const inCompare = compareIds.includes(coffee.id)
@@ -533,6 +568,61 @@ export function MuseumGallery({
           )
         })}
       </div>
+
+      {filtered.length > GALLERY_PAGE_SIZE && (
+        <div className="gallery-pagination-bar" role="region" aria-label="馆藏分页加载">
+          <div className="gallery-pagination-meta">
+            <span className="mono">
+              已呈现 {visibleExhibits.length} / {filtered.length} 款馆藏
+              {remainingCount > 0 ? ` · 还有 ${remainingCount} 款待阅览` : ' · 已全部展开'}
+            </span>
+            <div className="gallery-pagination-track" aria-hidden="true">
+              <div
+                className="gallery-pagination-fill"
+                style={{ width: `${Math.round((visibleExhibits.length / filtered.length) * 100)}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="gallery-pagination-actions">
+            {remainingCount > 0 ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    setVisibleCount((prev) => Math.min(filtered.length, prev + GALLERY_PAGE_SIZE))
+                    playGentleChime('tick')
+                  }}
+                >
+                  加载更多馆藏（+{nextBatchSize} 款）
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    setVisibleCount(filtered.length)
+                    playGentleChime('tick')
+                  }}
+                >
+                  一次展开全部 {filtered.length} 款
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  setVisibleCount(GALLERY_PAGE_SIZE)
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+              >
+                ↑ 收起至前 {GALLERY_PAGE_SIZE} 款并回到顶部
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {filtered.length === 0 && (
         <div className="archive-empty" style={{ marginTop: 24 }}>
