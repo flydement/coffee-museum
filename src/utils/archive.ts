@@ -73,6 +73,12 @@ export function sanitizeImportedRecord(
       typeof item.methodLabel === 'string' && item.methodLabel.trim()
         ? item.methodLabel
         : fallbackCoffee.methodLabel,
+    temperature:
+      item.temperature === '热饮' ||
+      item.temperature === '冷饮' ||
+      item.temperature === '冷热分层'
+        ? item.temperature
+        : fallbackCoffee.temperature,
     servings:
       typeof item.servings === 'number' &&
       Number.isFinite(item.servings) &&

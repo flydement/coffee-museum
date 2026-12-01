@@ -93,6 +93,7 @@ export const MUSEUM_SHORTCUT_ITEMS: MuseumShortcutItem[] = [
 
 export interface QuickSearchResult {
   exhibits: CoffeeExhibit[]
+  totalExhibits: number
   shortcuts: MuseumShortcutItem[]
 }
 
@@ -199,13 +200,14 @@ export function searchMuseumCatalog(
   if (!q) {
     return {
       exhibits: exhibits.slice(0, 6),
+      totalExhibits: exhibits.length,
       shortcuts: MUSEUM_SHORTCUT_ITEMS,
     }
   }
 
   const tokens = q.split(/\s+/).filter(Boolean)
 
-  const scoredExhibits = exhibits
+  const allScored = exhibits
     .map((coffee) => {
       const equipGroup = getEquipmentGroupForMethod(coffee.method)
       const name = coffee.name.toLowerCase()
@@ -254,8 +256,8 @@ export function searchMuseumCatalog(
     })
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((item) => item.coffee)
+
+  const scoredExhibits = allScored.slice(0, limit).map((item) => item.coffee)
 
   const matchedShortcuts = MUSEUM_SHORTCUT_ITEMS.filter((item) => {
     const haystack = `${item.title} ${item.subtitle} ${item.keywords.join(' ')}`.toLowerCase()
@@ -266,6 +268,7 @@ export function searchMuseumCatalog(
 
   return {
     exhibits: scoredExhibits,
+    totalExhibits: allScored.length,
     shortcuts: matchedShortcuts,
   }
 }

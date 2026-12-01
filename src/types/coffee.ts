@@ -103,9 +103,23 @@ export interface CoffeeExhibit {
   steps: BrewStep[]
 }
 
+export type EquipmentFilterId =
+  | 'all'
+  | 'pourover'
+  | 'espresso-machine'
+  | 'phin'
+  | 'frenchpress'
+  | 'moka'
+  | 'syphon'
+  | 'clever'
+  | 'aeropress'
+  | 'turkish'
+  | 'cold-bar'
+
 export interface FlavorPreference {
   style: 'all' | DrinkCategory
   temperature: 'all' | TemperatureStyle
+  equipment?: EquipmentFilterId
   acidity: number
   sweetness: number
   body: number
@@ -121,6 +135,7 @@ export interface SavedBrewRecord {
   englishName: string
   exhibitNo: string
   methodLabel: string
+  temperature?: TemperatureStyle
   servings: number
   tastePreset?: TasteCustomizePreset
   doseGrams: number

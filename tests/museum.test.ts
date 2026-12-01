@@ -26,8 +26,10 @@ import {
   getEquipmentGroupForMethod,
   matchesEquipmentFilter,
 } from '../src/utils/equipment.ts'
+import { isColdBrewRecord } from '../src/utils/exportCard.ts'
 import {
   computeCuratorBadges,
+  findSimilarExhibits,
   formatRecipeShareText,
   formatSeconds,
   isSoundMuted,
@@ -519,5 +521,71 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
       assert.ok(['start', 'middle', 'end'].includes(origin.labelAnchor))
     }
   })
+
+  it('finds similar exhibits, supports equipment scoring, reports total search hits, and detects cold-drink postcards', () => {
+    const geisha = COFFEE_EXHIBITS.find((c) => c.id === 'panama-geisha')!
+    const similar = findSimilarExhibits(geisha, COFFEE_EXHIBITS, 3)
+    assert.equal(similar.length, 3)
+    assert.ok(similar.every((s) => s.coffee.id !== geisha.id))
+    assert.ok(similar[0].similarity >= similar[1].similarity)
+    assert.ok(similar[1].similarity >= similar[2].similarity)
+    assert.ok(similar[0].similarity >= 80 && similar[0].similarity <= 99)
+
+    // Equipment preference boosts matching equipment cleanly
+    const phinDrink = COFFEE_EXHIBITS.find((c) => c.id === 'hanoi-egg-coffee')!
+    const v60Drink = COFFEE_EXHIBITS.find((c) => c.id === 'yirgacheffe-v60')!
+    const phinPref = {
+      style: 'all' as const,
+      temperature: 'all' as const,
+      equipment: 'phin' as const,
+      acidity: 35,
+      sweetness: 88,
+      body: 85,
+      bitterness: 55,
+      selectedMoods: [],
+    }
+    assert.ok(scoreExhibitMatch(phinDrink, phinPref) > scoreExhibitMatch(v60Drink, phinPref) + 20)
+
+    // Search reports accurate totalExhibits even when limit slices output
+    const pourSearch = searchMuseumCatalog('手冲', COFFEE_EXHIBITS, 6)
+    assert.equal(pourSearch.exhibits.length, 6)
+    assert.ok(pourSearch.totalExhibits >= 38)
+
+    // Cold-drink postcard detection handles high-temp espresso iced drinks & explicit temperature
+    assert.equal(
+      isColdBrewRecord({
+        temperature: '冷饮',
+        waterTempC: 93,
+        coffeeName: '西西里青柠冰美式',
+        methodLabel: '意式浓缩 + 冰块',
+      }),
+      true
+    )
+    assert.equal(
+      isColdBrewRecord({
+        waterTempC: 92,
+        coffeeName: '昭和手工咖啡冻冰拿铁',
+        methodLabel: '意式冷萃分层',
+      }),
+      true
+    )
+    assert.equal(
+      isColdBrewRecord({
+        temperature: '热饮',
+        waterTempC: 92,
+        coffeeName: '埃塞耶加雪菲 V60',
+        methodLabel: 'V60 手冲',
+      }),
+      false
+    )
+
+    // Sanitized legacy record infers temperature from catalog
+    const importedIced = sanitizeImportedRecord(
+      { recordId: 'imp-cold-1', coffeeId: 'sicilian-lemon-americano' },
+      COFFEE_EXHIBITS
+    )
+    assert.equal(importedIced?.temperature, '冷饮')
+  })
 })
+
 

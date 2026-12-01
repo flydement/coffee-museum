@@ -1,17 +1,6 @@
-import type { BrewMethod, CoffeeExhibit } from '../types/coffee'
+import type { BrewMethod, CoffeeExhibit, EquipmentFilterId } from '../types/coffee'
 
-export type EquipmentFilterId =
-  | 'all'
-  | 'pourover'
-  | 'espresso-machine'
-  | 'phin'
-  | 'frenchpress'
-  | 'moka'
-  | 'syphon'
-  | 'clever'
-  | 'aeropress'
-  | 'turkish'
-  | 'cold-bar'
+export type { EquipmentFilterId }
 
 export interface EquipmentFilterGroup {
   id: Exclude<EquipmentFilterId, 'all'>

@@ -101,7 +101,9 @@ export function CoffeeAtlas({
   const [calcSecond, setCalcSecond] = useState<number>(15)
   const [calcBeanType, setCalcBeanType] = useState<BeanCaffeineTypeId>('arabica')
   const [selectedRoast, setSelectedRoast] = useState<number>(2)
+  const [roastExpanded, setRoastExpanded] = useState<boolean>(false)
   const [selectedProcessId, setSelectedProcessId] = useState<string>(PROCESS_GUIDES[0].id)
+  const [processExpanded, setProcessExpanded] = useState<boolean>(false)
   const [selectedCaseId, setSelectedCaseId] = useState<string>(BREW_TROUBLESHOOT_CASES[0].id)
 
   // Quiz state
@@ -1133,7 +1135,10 @@ export function CoffeeAtlas({
                   key={stage.level}
                   type="button"
                   className={`roast-node-btn ${selectedRoast === stage.level ? 'active' : ''}`}
-                  onClick={() => setSelectedRoast(stage.level)}
+                  onClick={() => {
+                    setSelectedRoast(stage.level)
+                    setRoastExpanded(false)
+                  }}
                 >
                   <span
                     className="roast-bean-swatch"
@@ -1168,11 +1173,40 @@ export function CoffeeAtlas({
               </div>
 
               <div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 600, marginBottom: 10 }}>
-                  该烘焙度代表馆藏（{roastExhibits.length} 款）：
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    marginBottom: 10,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                    该烘焙度代表馆藏（共 {roastExhibits.length} 款
+                    {roastExhibits.length > 10 && !roastExpanded ? '，展示前 10 款' : ''}）：
+                  </span>
+                  {roastExhibits.length > 10 && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ padding: '3px 9px', fontSize: '0.74rem' }}
+                      onClick={() => setRoastExpanded((v) => !v)}
+                    >
+                      {roastExpanded ? '收起 ↑' : `展开全部 ${roastExhibits.length} 款 ↓`}
+                    </button>
+                  )}
                 </div>
-                <div className="pill-row">
-                  {roastExhibits.map((c) => (
+                <div
+                  className="pill-row"
+                  style={{
+                    maxHeight: roastExpanded ? 240 : 'none',
+                    overflowY: roastExpanded ? 'auto' : 'visible',
+                    paddingRight: roastExpanded ? 4 : 0,
+                  }}
+                >
+                  {(roastExpanded ? roastExhibits : roastExhibits.slice(0, 10)).map((c) => (
                     <button
                       key={c.id}
                       type="button"
@@ -1200,7 +1234,10 @@ export function CoffeeAtlas({
                   key={proc.id}
                   type="button"
                   className={`filter-pill ${selectedProcessId === proc.id ? 'active' : ''}`}
-                  onClick={() => setSelectedProcessId(proc.id)}
+                  onClick={() => {
+                    setSelectedProcessId(proc.id)
+                    setProcessExpanded(false)
+                  }}
                 >
                   {proc.name}
                 </button>
@@ -1236,26 +1273,77 @@ export function CoffeeAtlas({
               </div>
 
               <div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 600, marginBottom: 10 }}>
-                  采用该工艺的馆藏咖啡（{processExhibits.length} 款）：
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    marginBottom: 10,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                    采用该工艺的馆藏咖啡（共 {processExhibits.length} 款
+                    {processExhibits.length > 4 && !processExpanded ? '，展示前 4 款' : ''}）：
+                  </span>
+                  {processExhibits.length > 4 && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ padding: '3px 9px', fontSize: '0.74rem' }}
+                      onClick={() => setProcessExpanded((v) => !v)}
+                    >
+                      {processExpanded ? '收起 ↑' : `展开全部 ${processExhibits.length} 款 ↓`}
+                    </button>
+                  )}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {processExhibits.slice(0, 4).map((c) => (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    maxHeight: processExpanded ? 360 : 'none',
+                    overflowY: processExpanded ? 'auto' : 'visible',
+                    paddingRight: processExpanded ? 4 : 0,
+                  }}
+                >
+                  {(processExpanded ? processExhibits : processExhibits.slice(0, 4)).map((c) => (
                     <div key={c.id} className="atlas-mini-exhibit">
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{c.name}</div>
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            fontSize: '0.88rem',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {c.name}
+                        </div>
                         <div style={{ fontSize: '0.74rem', color: 'var(--espresso-600)' }}>
                           {c.process}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        style={{ padding: '5px 12px', fontSize: '0.76rem' }}
-                        onClick={() => onStartBrew(c)}
-                      >
-                        去冲煮
-                      </button>
+                      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+                          onClick={() => onInspect(c)}
+                        >
+                          档案
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          style={{ padding: '5px 12px', fontSize: '0.76rem' }}
+                          onClick={() => onStartBrew(c)}
+                        >
+                          冲煮
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

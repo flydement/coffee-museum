@@ -5,6 +5,7 @@ import type {
   SavedBrewRecord,
   TasteCustomizePreset,
 } from '../types/coffee'
+import { matchesEquipmentFilter } from './equipment'
 
 export {
   isSoundMuted,
@@ -101,8 +102,41 @@ export function scoreExhibitMatch(
   if (pref.temperature !== 'all' && coffee.temperature !== pref.temperature) {
     score = Math.max(40, score - 14)
   }
+  if (pref.equipment && pref.equipment !== 'all' && !matchesEquipmentFilter(coffee, pref.equipment)) {
+    score = Math.max(35, score - 26)
+  }
 
   return score
+}
+
+export function findSimilarExhibits(
+  target: CoffeeExhibit,
+  allCoffees: readonly CoffeeExhibit[],
+  limit = 3
+): { coffee: CoffeeExhibit; similarity: number }[] {
+  const p = target.flavorProfile
+  return allCoffees
+    .filter((c) => c.id !== target.id)
+    .map((coffee) => {
+      const q = coffee.flavorProfile
+      const dist = Math.sqrt(
+        ((p.acidity - q.acidity) ** 2 +
+          (p.sweetness - q.sweetness) ** 2 +
+          (p.body - q.body) ** 2 +
+          (p.bitterness - q.bitterness) ** 2 +
+          (p.aroma - q.aroma) ** 2) /
+          5
+      )
+      let similarity = Math.max(52, Math.min(98, Math.round(100 - dist * 1.45)))
+      if (coffee.category === target.category) similarity = Math.min(99, similarity + 2)
+      if (coffee.temperature === target.temperature) similarity = Math.min(99, similarity + 1)
+      const sharedMoods = coffee.moodTags.filter((m) => target.moodTags.includes(m)).length
+      if (sharedMoods > 0) similarity = Math.min(99, similarity + Math.min(3, sharedMoods))
+      return { coffee, similarity, dist }
+    })
+    .sort((a, b) => b.similarity - a.similarity || a.dist - b.dist)
+    .slice(0, limit)
+    .map(({ coffee, similarity }) => ({ coffee, similarity }))
 }
 
 export const TASTE_PRESET_OPTIONS: {

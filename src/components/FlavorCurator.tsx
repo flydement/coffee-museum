@@ -9,9 +9,11 @@ import { EXHIBIT_EXTRAS, getDailyFeaturedIndex } from '../data/exhibitExtras'
 import type {
   CoffeeExhibit,
   DrinkCategory,
+  EquipmentFilterId,
   FlavorPreference,
   TemperatureStyle,
 } from '../types/coffee'
+import { EQUIPMENT_FILTER_GROUPS, matchesEquipmentFilter } from '../utils/equipment'
 import { playGentleChime, scoreExhibitMatch } from '../utils/platform'
 import { BookmarkHeartIcon, CupEmblem } from './Icons'
 
@@ -39,6 +41,14 @@ const TEMP_OPTIONS: { value: 'all' | TemperatureStyle; label: string }[] = [
   { value: '热饮', label: '热饮暖香' },
   { value: '冷饮', label: '冰爽冷饮' },
   { value: '冷热分层', label: '冷热分层' },
+]
+
+const BLINDBOX_SCOPES: ('全部' | DrinkCategory)[] = [
+  '全部',
+  '手冲黑咖',
+  '意式奶咖',
+  '冰爽特调',
+  '复古器具',
 ]
 
 const HERO_EXHIBITION_SLIDES = [
@@ -95,6 +105,7 @@ export function FlavorCurator({
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null)
   const [showMoreMatches, setShowMoreMatches] = useState(false)
   const [blindBoxOpen, setBlindBoxOpen] = useState(false)
+  const [blindBoxScope, setBlindBoxScope] = useState<'全部' | DrinkCategory>('全部')
   const [isDrawing, setIsDrawing] = useState(false)
   const [drawnCoffee, setDrawnCoffee] = useState<CoffeeExhibit>(COFFEE_EXHIBITS[0])
   const drawTimerRef = useRef<number | null>(null)
@@ -180,19 +191,31 @@ export function FlavorCurator({
 
   useEffect(() => {
     if (!blindBoxOpen) return
+    document.body.classList.add('modal-open')
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setBlindBoxOpen(false)
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      document.body.classList.remove('modal-open')
+      window.removeEventListener('keydown', onKey)
+    }
   }, [blindBoxOpen])
 
+  const activeEquipment: EquipmentFilterId = preference.equipment ?? 'all'
+
   const rankedExhibits = useMemo(() => {
-    return COFFEE_EXHIBITS.map((coffee) => ({
-      coffee,
-      match: scoreExhibitMatch(coffee, preference),
-    })).sort((a, b) => b.match - a.match)
-  }, [preference])
+    const pool =
+      activeEquipment !== 'all'
+        ? COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, activeEquipment))
+        : COFFEE_EXHIBITS
+    return pool
+      .map((coffee) => ({
+        coffee,
+        match: scoreExhibitMatch(coffee, preference),
+      }))
+      .sort((a, b) => b.match - a.match)
+  }, [activeEquipment, preference])
 
   const updatePrefManual = (next: FlavorPreference) => {
     setActiveScenarioId(null)
@@ -212,6 +235,7 @@ export function FlavorCurator({
     onChangePreference({
       style: 'all',
       temperature: 'all',
+      equipment: 'all',
       acidity: 55,
       sweetness: 80,
       body: 65,
@@ -222,17 +246,23 @@ export function FlavorCurator({
 
   const handleApplyScenario = (scenarioId: string, pref: FlavorPreference) => {
     setActiveScenarioId(scenarioId)
-    onChangePreference(pref)
+    onChangePreference({ ...pref, equipment: 'all' })
     playGentleChime('tick')
   }
 
-  const startBlindBoxDraw = () => {
+  const startBlindBoxDraw = (scopeOverride?: '全部' | DrinkCategory) => {
+    const scope = scopeOverride ?? blindBoxScope
+    if (scopeOverride) setBlindBoxScope(scopeOverride)
     if (drawTimerRef.current) window.clearTimeout(drawTimerRef.current)
     setBlindBoxOpen(true)
     setIsDrawing(true)
 
-    const target =
-      COFFEE_EXHIBITS[Math.floor(Math.random() * COFFEE_EXHIBITS.length)]
+    const pool =
+      scope === '全部'
+        ? COFFEE_EXHIBITS
+        : COFFEE_EXHIBITS.filter((c) => c.category === scope)
+    const effectivePool = pool.length > 0 ? pool : COFFEE_EXHIBITS
+    const target = effectivePool[Math.floor(Math.random() * effectivePool.length)]
     const totalTicks = 9
     let step = 0
 
@@ -244,8 +274,7 @@ export function FlavorCurator({
         playGentleChime('step')
         return
       }
-      const preview =
-        COFFEE_EXHIBITS[Math.floor(Math.random() * COFFEE_EXHIBITS.length)]
+      const preview = effectivePool[Math.floor(Math.random() * effectivePool.length)]
       setDrawnCoffee(preview)
       playGentleChime('tick')
       drawTimerRef.current = window.setTimeout(spin, 65 + step * 18)
@@ -280,7 +309,7 @@ export function FlavorCurator({
               id="hero-surprise-btn"
               type="button"
               className="btn btn-outline btn-lg"
-              onClick={startBlindBoxDraw}
+              onClick={() => startBlindBoxDraw()}
             >
               ✦ 今日风味抽签盲盒
             </button>
@@ -491,6 +520,43 @@ export function FlavorCurator({
                   onClick={() => updatePrefManual({ ...preference, style: opt.value })}
                 >
                   {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="tuner-group">
+            <div className="tuner-label">
+              <span>手头现有器具（可选）</span>
+              {activeEquipment !== 'all' && (
+                <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--brass-700)' }}>
+                  仅看匹配器具 ({rankedExhibits.length} 款)
+                </span>
+              )}
+            </div>
+            <div className="pill-row">
+              <button
+                type="button"
+                className={`mood-pill ${activeEquipment === 'all' ? 'active' : ''}`}
+                style={{ padding: '4px 10px', fontSize: '0.76rem' }}
+                onClick={() => updatePrefManual({ ...preference, equipment: 'all' })}
+              >
+                全部器具
+              </button>
+              {EQUIPMENT_FILTER_GROUPS.map((eq) => (
+                <button
+                  key={eq.id}
+                  type="button"
+                  className={`mood-pill ${activeEquipment === eq.id ? 'active' : ''}`}
+                  style={{ padding: '4px 10px', fontSize: '0.76rem' }}
+                  onClick={() =>
+                    updatePrefManual({
+                      ...preference,
+                      equipment: activeEquipment === eq.id ? 'all' : eq.id,
+                    })
+                  }
+                >
+                  {eq.label}
                 </button>
               ))}
             </div>
@@ -730,13 +796,17 @@ export function FlavorCurator({
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 18, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => setShowMoreMatches((prev) => !prev)}
-            >
-              {showMoreMatches ? '收起至前 6 款高匹配 ↑' : '展开更多高契合馆藏（前 12 款）↓'}
-            </button>
+            {rankedExhibits.length > 6 && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setShowMoreMatches((prev) => !prev)}
+              >
+                {showMoreMatches
+                  ? '收起至前 6 款高匹配 ↑'
+                  : `展开更多高契合馆藏（前 ${Math.min(12, rankedExhibits.length)} 款）↓`}
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-ghost btn-sm"
@@ -771,9 +841,29 @@ export function FlavorCurator({
               </button>
 
               <p className="eyebrow">CURATOR BLIND BOX · 今日风味灵感签</p>
-              <h2 className="section-heading" style={{ fontSize: '1.45rem', marginBottom: 14 }}>
+              <h2 className="section-heading" style={{ fontSize: '1.45rem', marginBottom: 10 }}>
                 {isDrawing ? '正在为你摇动馆藏豆签…' : '为你抽中今日灵感馆藏'}
               </h2>
+
+              <div
+                className="pill-row"
+                style={{ justifyContent: 'center', marginBottom: 14 }}
+                role="group"
+                aria-label="按展区范围抽签"
+              >
+                {BLINDBOX_SCOPES.map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    className={`mood-pill ${blindBoxScope === sc ? 'active' : ''}`}
+                    style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+                    disabled={isDrawing}
+                    onClick={() => startBlindBoxDraw(sc)}
+                  >
+                    {sc === '全部' ? `全部 ${COFFEE_EXHIBITS.length} 款` : sc}
+                  </button>
+                ))}
+              </div>
 
               <div className={`blindbox-card ${isDrawing ? 'shuffling' : 'revealed'}`}>
                 <div className="blindbox-medallion">
@@ -819,9 +909,20 @@ export function FlavorCurator({
                   type="button"
                   className="btn btn-outline"
                   disabled={isDrawing}
-                  onClick={startBlindBoxDraw}
+                  onClick={() => startBlindBoxDraw()}
                 >
                   ↻ 再抽一签
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-outline ${wishlistIds.has(drawnCoffee.id) ? 'btn-brass' : ''}`}
+                  disabled={isDrawing}
+                  onClick={() => {
+                    onToggleWishlist(drawnCoffee.id)
+                    playGentleChime('tick')
+                  }}
+                >
+                  {wishlistIds.has(drawnCoffee.id) ? '♥ 已加入想喝' : '♡ 收入想喝'}
                 </button>
                 <button
                   type="button"

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { COFFEE_EXHIBITS } from '../data/coffees'
+import { EXHIBIT_EXTRAS } from '../data/exhibitExtras'
 import type {
   CoffeeExhibit,
   PostcardTheme,
@@ -24,7 +25,7 @@ import {
 import { buildShareUrl } from '../utils/router'
 import { BrewAnimation } from './BrewAnimation'
 import { FlavorRadar } from './FlavorRadar'
-import { SoundIcon } from './Icons'
+import { SearchIcon, SoundIcon } from './Icons'
 
 const QUICK_TASTING_CHIPS = [
   '花果香清晰',
@@ -50,6 +51,7 @@ interface BrewStudioProps {
   onBrewComplete: () => void
   onBrewRestart: () => void
   onGoArchive: () => void
+  onOpenQuickFinder?: () => void
   existingCount: number
 }
 
@@ -67,6 +69,7 @@ export function BrewStudio({
   onBrewComplete,
   onBrewRestart,
   onGoArchive,
+  onOpenQuickFinder,
   existingCount,
 }: BrewStudioProps) {
   const [stepIndex, setStepIndex] = useState(0)
@@ -408,6 +411,7 @@ export function BrewStudio({
       englishName: coffee.englishName,
       exhibitNo: coffee.exhibitNo,
       methodLabel: coffee.methodLabel,
+      temperature: coffee.temperature,
       servings,
       tastePreset,
       doseGrams: scaled.doseGrams,
@@ -435,6 +439,7 @@ export function BrewStudio({
       englishName: coffee.englishName,
       exhibitNo: coffee.exhibitNo,
       methodLabel: coffee.methodLabel,
+      temperature: coffee.temperature,
       servings,
       tastePreset,
       doseGrams: scaled.doseGrams,
@@ -468,6 +473,8 @@ export function BrewStudio({
     if (!isComplete) return ''
     return renderPostcardDataUrl(previewRecord, postcardTheme)
   }, [isComplete, postcardTheme, previewRecord])
+
+  const coffeeExtra = EXHIBIT_EXTRAS[coffee.id]
 
   const groupedStudioExhibits = useMemo(() => {
     const groups: { label: string; items: CoffeeExhibit[] }[] = [
@@ -515,6 +522,18 @@ export function BrewStudio({
                 </optgroup>
               ))}
             </select>
+            {onOpenQuickFinder && (
+              <button
+                id="studio-quick-switch-btn"
+                type="button"
+                className="icon-pill-btn"
+                onClick={onOpenQuickFinder}
+                title="快速搜索 150 款馆藏换豆冲煮（⌘K / Ctrl+K）"
+              >
+                <SearchIcon size={14} />
+                <span>搜豆换杯</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -680,11 +699,18 @@ export function BrewStudio({
             <h2 className="section-heading">
               恭喜！你的「{coffee.name}」已制作完成
             </h2>
-            <p className="section-lead" style={{ marginBottom: 18 }}>
+            <p className="section-lead" style={{ marginBottom: 14 }}>
               本次采用 {scaled.doseGrams}g 咖啡粉、{scaled.waterMl}ml 萃取液
               {scaled.milkMl ? ` 与 ${scaled.milkMl}ml ${coffee.recipe.milkLabel ?? '牛奶'}` : ''}
               ，在 {scaled.waterTempC}°C 水温下完成萃取。趁最佳赏味期细品它的风味层次：
             </p>
+
+            {coffeeExtra && (
+              <div className="specimen-extra-meta" style={{ marginBottom: 16 }}>
+                <span>🍰 推荐甜点搭档：{coffeeExtra.pairing}</span>
+                <span>🌡 最佳赏味期：{coffeeExtra.tastingWindow}</span>
+              </div>
+            )}
 
             <div className="pill-row" style={{ marginBottom: 20 }}>
               {coffee.flavorNotes.map((note) => (

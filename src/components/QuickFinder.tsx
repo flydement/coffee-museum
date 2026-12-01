@@ -18,6 +18,17 @@ type FlatRow =
   | { kind: 'exhibit'; coffee: CoffeeExhibit }
   | { kind: 'shortcut'; item: MuseumShortcutItem }
 
+const QUICK_DISCOVERY_TAGS = [
+  '雪莉桶',
+  '云南百花蜜',
+  '越南壶',
+  '法式压滤壶',
+  '阿里山',
+  '氮气冷萃',
+  '低因',
+  '咖啡冻',
+]
+
 export function QuickFinder({
   open,
   onClose,
@@ -30,7 +41,7 @@ export function QuickFinder({
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   const results = useMemo(
-    () => searchMuseumCatalog(query, COFFEE_EXHIBITS, 8),
+    () => searchMuseumCatalog(query, COFFEE_EXHIBITS, 12),
     [query]
   )
 
@@ -153,17 +164,43 @@ export function QuickFinder({
           </button>
         </div>
 
+        {!query.trim() && (
+          <div className="quick-finder-tags" aria-label="热门检索词条">
+            <span className="quick-finder-tags-label">热门直搜：</span>
+            {QUICK_DISCOVERY_TAGS.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                className="mood-pill"
+                style={{ padding: '3px 9px', fontSize: '0.73rem' }}
+                onClick={() => {
+                  playGentleChime('tick')
+                  setQuery(tag)
+                  setActiveIndex(0)
+                  inputRef.current?.focus()
+                }}
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="quick-finder-body">
           {flatRows.length === 0 ? (
             <div className="quick-finder-empty">
-              未找到与「{query}」匹配的展品或功能，试试搜「耶加」「抹茶」「冷萃」或「风味轮」。
+              未找到与「{query}」匹配的展品或功能，试试搜「雪莉桶」「云南百花蜜」「越南壶」或「风味轮」。
             </div>
           ) : (
             <>
               {results.exhibits.length > 0 && (
                 <div className="quick-finder-section">
                   <div className="quick-finder-section-title">
-                    {query.trim() ? `匹配馆藏展品（${results.exhibits.length}）` : '精选馆藏直达'}
+                    {query.trim()
+                      ? results.totalExhibits > results.exhibits.length
+                        ? `匹配馆藏展品（前 ${results.exhibits.length} / 共 ${results.totalExhibits} 款）`
+                        : `匹配馆藏展品（${results.totalExhibits} 款）`
+                      : `精选馆藏直达（全馆共 ${COFFEE_EXHIBITS.length} 款）`}
                   </div>
                   {results.exhibits.map((coffee, idx) => {
                     const isSelected = safeActiveIndex === idx
@@ -200,7 +237,7 @@ export function QuickFinder({
                             style={{ padding: '4px 10px', fontSize: '0.76rem' }}
                             onClick={() => {
                               playGentleChime('tick')
-                              onClose()
+                              handleClose()
                               onInspectCoffee(coffee)
                             }}
                           >
@@ -212,7 +249,7 @@ export function QuickFinder({
                             style={{ padding: '4px 10px', fontSize: '0.76rem' }}
                             onClick={() => {
                               playGentleChime('tick')
-                              onClose()
+                              handleClose()
                               onStartBrew(coffee)
                             }}
                           >

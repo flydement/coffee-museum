@@ -617,22 +617,85 @@ export function BrewAnimation({
     )
   }
 
-  // 6. Layered Dirty / Coconut Cloud / Einspänner / Affogato / Cold Brew / Sicilian Iced glass
+  // 6. Layered Dirty / Coconut Cloud / Einspänner / Affogato / Cold Brew / Nitro / Coffee Jelly / Iced Specials
   if (coffee.method === 'dirty' || coffee.method === 'coldbrew' || coffee.method === 'iced') {
     const totalH = Math.round((fillPercent / 100) * 144)
     const topY = 232 - totalH
     const isDirty = coffee.method === 'dirty'
-    const isLemon = coffee.method === 'iced'
     const isBumble = coffee.id === 'bumble-honey-orange-coffee'
-    const isOrange = coffee.id === 'orange-c-cold-americano' || isBumble
+    const isOrange =
+      coffee.id === 'orange-c-cold-americano' ||
+      isBumble ||
+      coffee.id === 'passionfruit-honey-iced-coffee' ||
+      coffee.id === 'mango-pomelo-coldbrew'
+    const isGrapefruit = coffee.id === 'grapefruit-rosemary-coldbrew'
     const isMuscatGrape = coffee.id === 'muscat-grape-coldbrew'
-    const isTonic = coffee.id === 'espresso-tonic-citrus'
-    const isFrappe = coffee.id === 'greek-iced-frappe'
+    const isTonic =
+      coffee.id === 'espresso-tonic-citrus' ||
+      coffee.id === 'swedish-kaffeost-berry-iced' ||
+      coffee.id === 'yuzu-soda-coldbrew'
+    const isLemonSlice =
+      coffee.id === 'sicilian-lemon-americano' ||
+      coffee.id === 'espresso-romano-cold-sparkle' ||
+      coffee.id === 'mazagran-portuguese-iced' ||
+      coffee.id === 'yuzu-soda-coldbrew'
+    const isSparklingBerry =
+      coffee.id === 'lychee-sparkling-espresso' ||
+      coffee.id === 'watermelon-mint-coldbrew' ||
+      coffee.id === 'black-plum-osmanthus-americano'
+    const isPineappleCoconut = coffee.id === 'pineapple-coconut-coldbrew'
+    const isShakenBlack =
+      coffee.id === 'shakerato-milan-martini' ||
+      coffee.id === 'freddo-espresso-athens' ||
+      coffee.id === 'espresso-martini-zero-proof'
+    const isNitro = coffee.id === 'nitro-velvet-cold-brew'
+    const isCoffeeJelly = coffee.id === 'japanese-coffee-jelly-latte'
+    const isFrappe =
+      coffee.id === 'greek-iced-frappe' || coffee.id === 'dalgona-400-whipped-coffee'
     const isPeachOolong = coffee.id === 'peach-oolong-shaken-coffee'
     const isEisbockDirty = coffee.id === 'eisbock-thick-milk-dirty'
-    const isMatchaFusion = coffee.id === 'uji-matcha-espresso-fusion'
-    const isCreamTop = coffee.id === 'viennese-einspanner' || coffee.id === 'irish-velvet-coffee'
+    const isMatchaFusion =
+      coffee.id === 'uji-matcha-espresso-fusion' ||
+      coffee.id === 'jasmine-green-tea-dirty' ||
+      coffee.id === 'avocado-espresso-smoothie' ||
+      coffee.id === 'mint-mojito-iced-latte'
+    const isCreamTop =
+      coffee.id === 'viennese-einspanner' ||
+      coffee.id === 'irish-velvet-coffee' ||
+      coffee.id === 'turin-bicerin-layered' ||
+      coffee.id === 'freddo-cappuccino-athens' ||
+      coffee.id === 'strawberry-cream-coldbrew' ||
+      coffee.id === 'salted-caramel-cold-foam'
     const isAffogato = coffee.id === 'florence-affogato'
+    const isSparkling =
+      isMuscatGrape || isTonic || isLemonSlice || isSparklingBerry || isGrapefruit || isPineappleCoconut
+    const isLayeredIced =
+      isLemonSlice || isOrange || isGrapefruit || isTonic || isSparklingBerry || isPineappleCoconut
+
+    const baseFill =
+      isCreamTop || isFrappe || isPeachOolong || isShakenBlack || isNitro
+        ? liquid
+        : isDirty
+          ? crema
+          : isMuscatGrape
+            ? '#A8D584'
+            : isTonic
+              ? '#DFEEF0'
+              : isGrapefruit
+                ? '#EA7B6D'
+                : isSparklingBerry
+                  ? coffee.id === 'black-plum-osmanthus-americano'
+                    ? '#8F3C45'
+                    : coffee.id === 'watermelon-mint-coldbrew'
+                      ? '#E56B70'
+                      : '#F0DFD8'
+                  : isPineappleCoconut
+                    ? '#F2DC84'
+                    : isOrange
+                      ? '#F4A642'
+                      : isLemonSlice
+                        ? '#F2D985'
+                        : liquid
 
     return (
       <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="冰饮与分层咖啡实时演示">
@@ -699,21 +762,7 @@ export function BrewAnimation({
                 y={topY}
                 width="116"
                 height={totalH + 14}
-                fill={
-                  isCreamTop || isFrappe || isPeachOolong
-                    ? liquid
-                    : isDirty
-                      ? crema
-                      : isMuscatGrape
-                        ? '#A8D584'
-                        : isTonic
-                          ? '#DFEEF0'
-                          : isOrange
-                            ? '#F4A642'
-                            : isLemon
-                              ? '#F2D985'
-                              : liquid
-                }
+                fill={baseFill}
                 style={{ transition: 'y 0.4s linear, height 0.4s linear' }}
               />
 
@@ -722,12 +771,32 @@ export function BrewAnimation({
                 <rect x="102" y="208" width="116" height="36" fill="#B8621B" opacity="0.92" />
               )}
 
-              {/* Layered cascade */}
+              {/* Coffee Jelly dark bouncy cubes at glass bottom */}
+              {isCoffeeJelly && (
+                <g opacity="0.92">
+                  <rect x="122" y="208" width="22" height="22" rx="4" transform="rotate(-8 133 219)" fill="#2F180D" stroke="#5D3520" strokeWidth="1.4" />
+                  <rect x="148" y="212" width="24" height="24" rx="4" transform="rotate(6 160 224)" fill="#24120A" stroke="#5D3520" strokeWidth="1.4" />
+                  <rect x="174" y="206" width="21" height="21" rx="4" transform="rotate(-12 184 216)" fill="#341B0F" stroke="#5D3520" strokeWidth="1.4" />
+                  <rect x="136" y="188" width="20" height="20" rx="4" transform="rotate(14 146 198)" fill="#2A150C" stroke="#5D3520" strokeWidth="1.4" />
+                </g>
+              )}
+
+              {/* Layered cascade / foam crown */}
               {isMatchaFusion ? (
                 <>
-                  {/* Emerald Uji Matcha base */}
-                  <rect x="102" y="182" width="116" height="62" fill="#5A8B4B" />
-                  <path d="M102 182 Q132 174 160 182 T218 180 V192 H102 Z" fill="#6D9F5B" opacity="0.88" />
+                  {/* Botanical emerald/jade base */}
+                  <rect
+                    x="102"
+                    y="182"
+                    width="116"
+                    height="62"
+                    fill={coffee.id === 'avocado-espresso-smoothie' ? '#79A54F' : coffee.id === 'jasmine-green-tea-dirty' ? '#9CB97B' : '#5A8B4B'}
+                  />
+                  <path
+                    d="M102 182 Q132 174 160 182 T218 180 V192 H102 Z"
+                    fill={coffee.id === 'avocado-espresso-smoothie' ? '#92BE65' : '#6D9F5B'}
+                    opacity="0.88"
+                  />
                   {/* Espresso mahogany top cascade */}
                   {fillPercent > 75 && (
                     <path
@@ -738,14 +807,14 @@ export function BrewAnimation({
                     />
                   )}
                 </>
-              ) : (isCreamTop || isFrappe || isPeachOolong) && fillPercent > 50 ? (
+              ) : (isCreamTop || isFrappe || isPeachOolong || isNitro || isShakenBlack) && fillPercent > 50 ? (
                 <path
-                  d={`M102 ${topY} H218 V${topY + (isFrappe ? 48 : isPeachOolong ? 34 : 38)} Q188 ${topY + (isFrappe ? 56 : isPeachOolong ? 42 : 46)} 160 ${topY + (isFrappe ? 50 : isPeachOolong ? 36 : 40)} T102 ${topY + (isFrappe ? 52 : isPeachOolong ? 38 : 42)} Z`}
+                  d={`M102 ${topY} H218 V${topY + (isFrappe ? 48 : isNitro ? 28 : isShakenBlack ? 22 : isPeachOolong ? 34 : 38)} Q188 ${topY + (isFrappe ? 56 : isNitro ? 34 : isShakenBlack ? 26 : isPeachOolong ? 42 : 46)} 160 ${topY + (isFrappe ? 50 : isNitro ? 30 : isShakenBlack ? 23 : isPeachOolong ? 36 : 40)} T102 ${topY + (isFrappe ? 52 : isNitro ? 32 : isShakenBlack ? 24 : isPeachOolong ? 38 : 42)} Z`}
                   fill={crema}
                   style={{ transition: 'all 0.5s ease' }}
                 />
               ) : (
-                (isDirty || isLemon) &&
+                (isDirty || isLayeredIced) &&
                 fillPercent > 75 && (
                   <path
                     d={`M102 ${topY} H218 V${topY + 46} Q188 ${topY + 62} 160 ${topY + 50} T102 ${topY + 54} Z`}
@@ -756,6 +825,19 @@ export function BrewAnimation({
                 )
               )}
 
+              {/* Nitro cascading nitrogen micro-bubbles */}
+              {isNitro && fillPercent > 40 && (
+                <g fill={crema} opacity="0.45">
+                  <circle cx="130" cy="148" r="2.2" />
+                  <circle cx="145" cy="168" r="1.8" />
+                  <circle cx="162" cy="140" r="2.4" />
+                  <circle cx="176" cy="162" r="2" />
+                  <circle cx="152" cy="192" r="1.9" />
+                  <circle cx="182" cy="186" r="1.7" />
+                  <circle cx="136" cy="204" r="1.8" />
+                </g>
+              )}
+
               {isMuscatGrape && (
                 <g opacity="0.9">
                   <circle cx="136" cy="222" r="11" fill="#77B255" stroke="#CBE9A8" strokeWidth="1.5" />
@@ -764,7 +846,7 @@ export function BrewAnimation({
                 </g>
               )}
 
-              {(isMuscatGrape || isTonic) && fillPercent > 45 && (
+              {isSparkling && fillPercent > 45 && (
                 <g fill="#FFFFFF" opacity="0.7">
                   <circle cx="132" cy="186" r="2.6" />
                   <circle cx="174" cy="198" r="2.2" />
@@ -774,7 +856,7 @@ export function BrewAnimation({
                 </g>
               )}
 
-              {step.hasIce && (
+              {step.hasIce && !isNitro && (
                 <g opacity="0.72">
                   <rect x="128" y="138" width="26" height="26" rx="5" transform="rotate(-10 141 151)" fill="#FFFFFF" stroke="#B6CAD2" strokeWidth="1.5" />
                   <rect x="160" y="156" width="28" height="28" rx="5" transform="rotate(14 174 170)" fill="#FFFFFF" stroke="#B6CAD2" strokeWidth="1.5" />
@@ -782,22 +864,22 @@ export function BrewAnimation({
                 </g>
               )}
 
-              {isLemon && !isFrappe && !isMuscatGrape && !isPeachOolong && (
+              {(isLemonSlice || isOrange || isGrapefruit || coffee.id === 'espresso-tonic-citrus') && (
                 <g transform="translate(186, 118) rotate(20)">
                   <circle
                     cx="0"
                     cy="0"
                     r="18"
-                    fill={isTonic ? '#E66F5D' : isOrange ? '#E87B22' : '#E8BE3C'}
-                    stroke={isTonic ? '#FFD6CC' : isOrange ? '#FFE2B8' : '#FFF4C2'}
+                    fill={isGrapefruit || coffee.id === 'espresso-tonic-citrus' ? '#E66F5D' : isOrange ? '#E87B22' : '#E8BE3C'}
+                    stroke={isGrapefruit || coffee.id === 'espresso-tonic-citrus' ? '#FFD6CC' : isOrange ? '#FFE2B8' : '#FFF4C2'}
                     strokeWidth="3"
                   />
-                  <line x1="-14" y1="0" x2="14" y2="0" stroke={isTonic ? '#FFD6CC' : isOrange ? '#FFE2B8' : '#FFF4C2'} strokeWidth="1.5" />
-                  <line x1="0" y1="-14" x2="0" y2="14" stroke={isTonic ? '#FFD6CC' : isOrange ? '#FFE2B8' : '#FFF4C2'} strokeWidth="1.5" />
+                  <line x1="-14" y1="0" x2="14" y2="0" stroke={isGrapefruit || coffee.id === 'espresso-tonic-citrus' ? '#FFD6CC' : isOrange ? '#FFE2B8' : '#FFF4C2'} strokeWidth="1.5" />
+                  <line x1="0" y1="-14" x2="0" y2="14" stroke={isGrapefruit || coffee.id === 'espresso-tonic-citrus' ? '#FFD6CC' : isOrange ? '#FFE2B8' : '#FFF4C2'} strokeWidth="1.5" />
                 </g>
               )}
 
-              {isDirty && !isMatchaFusion && !isEisbockDirty && fillPercent >= 90 && (
+              {isDirty && !isMatchaFusion && !isEisbockDirty && !isCoffeeJelly && !isFrappe && fillPercent >= 90 && (
                 <g fill={isCreamTop ? '#7D4E32' : '#E6B24C'}>
                   <circle cx="144" cy={topY + 8} r="2.8" />
                   <circle cx="158" cy={topY + 6} r="3.2" />
@@ -1014,18 +1096,24 @@ export function BrewAnimation({
     )
   }
 
-  // 9. Vietnamese Phin Metal Drip Filter (Egg Coffee / Saigon Iced / Hue Salted Cream / Coconut Smoothie / 3-Layer Bac Xiu)
+  // 9. Vietnamese / Nanyang Phin Metal Drip Filter (10 authentic drink variants)
   if (coffee.method === 'phin') {
-    const isIcedSuaDa = coffee.id === 'saigon-ca-phe-sua-da'
+    const isEggVariant =
+      coffee.id === 'hanoi-egg-coffee' || coffee.id === 'vietnam-egg-cocoa-phin'
+    const isKopiC = coffee.id === 'singapore-kopi-c-evaporated'
+    const isIcedSuaDa =
+      coffee.id === 'saigon-ca-phe-sua-da' || coffee.id === 'thai-oliang-milk-phin'
+    const isPureBlackIced = coffee.id === 'vietnam-black-ca-phe-den-da'
     const isSaltedMuoi = coffee.id === 'hue-ca-phe-muoi-phin'
     const isCoconutPhin = coffee.id === 'vietnam-coconut-smoothie-phin'
+    const isYogurtPhin = coffee.id === 'vietnam-yogurt-ca-phe-sua-chua'
     const isBacXiu = coffee.id === 'hanoi-bac-xiu-phin'
-    const isColdVariant = isIcedSuaDa || isSaltedMuoi || isCoconutPhin || isBacXiu
+    const isColdVariant = coffee.temperature !== '热饮'
     const isFinished = step.phase === 'finish'
     const isAssembling = step.phase === 'assemble'
     const isWhipping = step.phase === 'milk'
     const showPhinOnCup = !isFinished && !isWhipping && !isAssembling
-    const coffeeH = isIcedSuaDa
+    const coffeeH = isIcedSuaDa || isPureBlackIced
       ? isFinished
         ? 84
         : step.phase === 'prep'
@@ -1041,32 +1129,26 @@ export function BrewAnimation({
           ? isFinished || isAssembling
             ? 44
             : Math.round((Math.min(fillPercent, 55) / 100) * 86)
-          : isBacXiu
+          : isBacXiu || isYogurtPhin
             ? isFinished
               ? 28
               : isAssembling
                 ? 0
                 : Math.round((Math.min(fillPercent, 52) / 100) * 84)
-            : Math.round((Math.min(fillPercent, 65) / 100) * 102)
+            : isKopiC
+              ? isFinished
+                ? 86
+                : Math.round((Math.min(fillPercent, 78) / 100) * 96)
+              : Math.round((Math.min(fillPercent, 65) / 100) * 102)
     const coffeeY = 232 - coffeeH
-    const showEggFoam = !isColdVariant && (isFinished || isWhipping)
+    const showEggFoam = isEggVariant && (isFinished || isWhipping)
 
     return (
       <svg
         viewBox="0 0 320 270"
         width="100%"
         style={{ maxWidth: 340 }}
-        aria-label={
-          isSaltedMuoi
-            ? '越南滴漏壶与顺化海盐奶霜咖啡实时演示'
-            : isCoconutPhin
-              ? '越南滴漏壶与西贡椰奶冰沙咖啡实时演示'
-              : isBacXiu
-                ? '越南滴漏壶与西贡白咖啡三层渐变实时演示'
-                : isIcedSuaDa
-                  ? '越南滴漏壶与西贡冰炼乳咖啡实时演示'
-                  : '越南滴漏壶与河内蛋咖啡实时演示'
-        }
+        aria-label={`越南滴漏壶 · ${coffee.name}实时演示`}
       >
         <defs>
           <clipPath id="phin-cup-clip">
@@ -1084,7 +1166,7 @@ export function BrewAnimation({
           stroke={isColdVariant ? '#7A5B47' : '#B88446'}
           strokeWidth="2"
         />
-        {!isColdVariant && <ellipse cx="160" cy="240" rx="58" ry="6" fill="#D6E6EE" opacity="0.6" />}
+        {isEggVariant && <ellipse cx="160" cy="240" rx="58" ry="6" fill="#D6E6EE" opacity="0.6" />}
 
         {/* Lower Heatproof Glass Cup */}
         <path
@@ -1095,13 +1177,25 @@ export function BrewAnimation({
         />
 
         <g clipPath="url(#phin-cup-clip)">
-          {/* Bac Xiu 3-layer cold glass: condensed milk base + tall fresh milk + top Phin coffee */}
-          {isBacXiu && (isAssembling || isFinished) ? (
+          {/* Bac Xiu 3-layer or Hanoi Yogurt cold glass */}
+          {(isBacXiu || isYogurtPhin) && (isAssembling || isFinished) ? (
             <>
-              {/* Fresh white milk middle layer */}
-              <rect x="108" y="164" width="104" height="52" fill="#FCF8F0" />
-              {/* Sweet condensed milk base */}
-              <rect x="108" y="214" width="104" height="28" fill="#F2DCBA" />
+              {/* Fresh white milk / snowy yogurt middle layer */}
+              <rect
+                x="108"
+                y="164"
+                width="104"
+                height="52"
+                fill={isYogurtPhin ? '#FFFDF7' : '#FCF8F0'}
+              />
+              {/* Sweet condensed milk / creamy yogurt base */}
+              <rect
+                x="108"
+                y="214"
+                width="104"
+                height="28"
+                fill={isYogurtPhin ? '#F4ECE1' : '#F2DCBA'}
+              />
               {/* Floating Phin dark coffee crown on finish */}
               {isFinished && (
                 <path
@@ -1114,19 +1208,19 @@ export function BrewAnimation({
             </>
           ) : (
             <>
-              {/* Rich Vietnamese Dark Drip Coffee (or caramel mixed iced coffee on finish) */}
+              {/* Rich Vietnamese/Nanyang Dark Drip Coffee (or caramel mixed milk coffee on finish) */}
               {coffeeH > 0 && (
                 <rect
                   x="108"
                   y={coffeeY}
                   width="104"
                   height={coffeeH + 12}
-                  fill={(isIcedSuaDa || isSaltedMuoi) && isFinished ? '#7C4B2A' : liquid}
+                  fill={(isIcedSuaDa || isSaltedMuoi || isKopiC) && isFinished ? '#7C4B2A' : liquid}
                   style={{ transition: 'y 0.4s linear, height 0.4s linear, fill 0.4s ease' }}
                 />
               )}
-              {/* Thick Sweetened Condensed Milk Base */}
-              {(isIcedSuaDa || isSaltedMuoi) && !isFinished && (
+              {/* Thick Sweetened Condensed / Evaporated Milk Base */}
+              {(isIcedSuaDa || isSaltedMuoi || isKopiC) && !isFinished && (
                 <>
                   <rect x="108" y="210" width="104" height="32" fill="#F5E5C8" />
                   <path
@@ -1179,7 +1273,7 @@ export function BrewAnimation({
           )}
 
           {/* Translucent Ice Cubes for Iced Phin Variants */}
-          {isColdVariant && !isCoconutPhin && step.hasIce && (
+          {isColdVariant && !isCoconutPhin && (step.hasIce || isFinished) && (
             <g opacity="0.76">
               <rect
                 x="126"
@@ -1217,7 +1311,7 @@ export function BrewAnimation({
             </g>
           )}
 
-          {/* Lush Golden Whipped Egg-Yolk Cream Topping (Hanoi Egg Coffee) */}
+          {/* Lush Golden Whipped Egg-Yolk Cream Topping (Hanoi Egg & Egg-Cocoa Coffee only) */}
           {showEggFoam && (
             <path
               d={`M108 ${coffeeY - (isFinished ? 40 : 20)} H212 V${coffeeY + 6} Q184 ${coffeeY + 14} 160 ${coffeeY + 8} T108 ${coffeeY + 10} Z`}
@@ -1225,9 +1319,9 @@ export function BrewAnimation({
               style={{ transition: 'all 0.5s ease' }}
             />
           )}
-          {/* Cocoa dust garnish on finish (Hanoi Egg Coffee only) */}
-          {!isColdVariant && isFinished && (
-            <g fill="#5C3118" opacity="0.72">
+          {/* Cocoa dust garnish on finish (Hanoi Egg & Egg-Cocoa only) */}
+          {isEggVariant && isFinished && (
+            <g fill="#5C3118" opacity={coffee.id === 'vietnam-egg-cocoa-phin' ? '0.9' : '0.72'}>
               <circle cx="142" cy={coffeeY - 28} r="2.2" />
               <circle cx="156" cy={coffeeY - 32} r="2.5" />
               <circle cx="170" cy={coffeeY - 27} r="2.1" />

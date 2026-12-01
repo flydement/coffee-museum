@@ -16,6 +16,7 @@ import {
 } from '../utils/equipment'
 import {
   copyTextToClipboard,
+  findSimilarExhibits,
   formatRecipeShareText,
   playGentleChime,
   scaleRecipe,
@@ -69,11 +70,20 @@ export function MuseumGallery({
   const [onlyWishlist, setOnlyWishlist] = useState(false)
   const [search, setSearch] = useState('')
   const [visibleCount, setVisibleCount] = useState(GALLERY_PAGE_SIZE)
+  const [showBackToTop, setShowBackToTop] = useState(false)
   const deferredSearch = useDeferredValue(search)
 
   // Dual-coffee comparison state (up to 2 IDs)
   const [compareIds, setCompareIds] = useState<string[]>([])
   const [showCompareModal, setShowCompareModal] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowBackToTop(window.scrollY > 720)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   // Close open modals on Escape key
   useEffect(() => {
@@ -681,12 +691,37 @@ export function MuseumGallery({
           document.body
         )}
 
+      {/* Floating Back-to-Top Button for 150-Exhibit Browsing */}
+      {showBackToTop &&
+        !inspectedCoffee &&
+        !showCompareModal &&
+        createPortal(
+          <button
+            id="gallery-back-to-top"
+            type="button"
+            className={`back-to-top-fab ${comparePair.length > 0 ? 'above-compare' : ''}`}
+            aria-label="返回展厅顶部"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          >
+            ↑ 顶部
+          </button>,
+          document.body
+        )}
+
       {/* Specimen Detail & Interactive Brew Calculator Modal */}
       {inspectedCoffee &&
         createPortal(
           <SpecimenModal
             key={inspectedCoffee.id}
             coffee={inspectedCoffee}
+            wished={wishlistIds.has(inspectedCoffee.id)}
+            inCompare={compareIds.includes(inspectedCoffee.id)}
+            onToggleWishlist={() => onToggleWishlist(inspectedCoffee.id)}
+            onToggleCompare={() => toggleCompare(inspectedCoffee.id)}
+            onSelectExhibit={(next) => {
+              playGentleChime('tick')
+              onInspect(next)
+            }}
             onClose={() => onInspect(null)}
             onStartBrew={(c, s, preset) => {
               onInspect(null)
@@ -858,10 +893,20 @@ function CompareExhibitsModal({
 
 function SpecimenModal({
   coffee,
+  wished,
+  inCompare,
+  onToggleWishlist,
+  onToggleCompare,
+  onSelectExhibit,
   onClose,
   onStartBrew,
 }: {
   coffee: CoffeeExhibit
+  wished: boolean
+  inCompare: boolean
+  onToggleWishlist: () => void
+  onToggleCompare: () => void
+  onSelectExhibit: (coffee: CoffeeExhibit) => void
   onClose: () => void
   onStartBrew: (
     coffee: CoffeeExhibit,
@@ -877,6 +922,10 @@ function SpecimenModal({
   const copyLinkTimerRef = useRef<number | null>(null)
   const scaled = scaleRecipe(coffee, servings, tastePreset)
   const extra = EXHIBIT_EXTRAS[coffee.id]
+  const similarExhibits = useMemo(
+    () => findSimilarExhibits(coffee, COFFEE_EXHIBITS, 3),
+    [coffee]
+  )
 
   useEffect(() => {
     document.body.classList.add('modal-open')
@@ -936,9 +985,44 @@ function SpecimenModal({
         <h2 id="specimen-modal-title" className="section-heading" style={{ marginBottom: 4 }}>
           {coffee.name}
         </h2>
-        <p className="exhibit-en" style={{ fontSize: '1.02rem' }}>
-          {coffee.englishName} · {coffee.process} · {coffee.roast}
-        </p>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            flexWrap: 'wrap',
+            marginBottom: 6,
+          }}
+        >
+          <p className="exhibit-en" style={{ fontSize: '1.02rem', margin: 0 }}>
+            {coffee.englishName} · {coffee.process} · {coffee.roast}
+          </p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={`mood-pill ${wished ? 'active' : ''}`}
+              style={{ padding: '4px 11px', fontSize: '0.76rem' }}
+              onClick={() => {
+                onToggleWishlist()
+                playGentleChime('tick')
+              }}
+            >
+              {wished ? '♥ 已加入想喝' : '♡ 加入想喝'}
+            </button>
+            <button
+              type="button"
+              className={`mood-pill ${inCompare ? 'active' : ''}`}
+              style={{ padding: '4px 11px', fontSize: '0.76rem' }}
+              onClick={() => {
+                onToggleCompare()
+                playGentleChime('tick')
+              }}
+            >
+              {inCompare ? '✓ 已入对比台' : '+ 加入双豆对比'}
+            </button>
+          </div>
+        </div>
 
         <div className="specimen-curator-box">
           <strong>策展手记：</strong>
@@ -1122,6 +1206,46 @@ function SpecimenModal({
             </div>
           </div>
         </div>
+
+        {/* Similar Exhibits Discovery Shelf */}
+        {similarExhibits.length > 0 && (
+          <div className="similar-exhibits-shelf">
+            <div className="similar-exhibits-head">
+              <span className="eyebrow" style={{ margin: 0 }}>
+                SIMILAR PALATE · 同好风味延展推荐
+              </span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--espresso-600)' }}>
+                按五维风味距离从 150 款馆藏精选
+              </span>
+            </div>
+            <div className="similar-exhibits-grid">
+              {similarExhibits.map(({ coffee: sim, similarity }) => (
+                <button
+                  key={sim.id}
+                  type="button"
+                  className="similar-exhibit-card"
+                  onClick={() => onSelectExhibit(sim)}
+                >
+                  <CupEmblem
+                    method={sim.method}
+                    liquid={sim.palette.liquid}
+                    crema={sim.palette.crema}
+                    size={26}
+                  />
+                  <div style={{ minWidth: 0, textAlign: 'left', flex: 1 }}>
+                    <div className="similar-exhibit-name">{sim.name}</div>
+                    <div className="similar-exhibit-sub">
+                      {sim.exhibitNo} · {sim.roast} · {sim.flavorNotes.slice(0, 2).join(' / ')}
+                    </div>
+                  </div>
+                  <span className="tag tag-brass mono" style={{ flexShrink: 0, fontSize: '0.7rem' }}>
+                    {similarity}%
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

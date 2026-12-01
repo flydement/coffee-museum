@@ -119,6 +119,18 @@ function getThemeColors(theme: PostcardTheme) {
   }
 }
 
+const COLD_DRINK_REGEX =
+  /冰|冷|冻|气泡|冰沙|雪克|汤力|西贡冰|弗雷多|大黄蜂|马扎格兰|牛油果|杨枝甘露|酸梅|tonic|iced|cold|frappe|dirty|nitro|nola|dalgona|shakerato|freddo|affogato/i
+
+export function isColdBrewRecord(record: Pick<SavedBrewRecord, 'temperature' | 'waterTempC' | 'coffeeName' | 'methodLabel'>): boolean {
+  if (record.temperature === '冷饮' || record.temperature === '冷热分层') return true
+  if (record.temperature === '热饮') return false
+  return (
+    record.waterTempC <= 15 ||
+    COLD_DRINK_REGEX.test(`${record.coffeeName} ${record.methodLabel}`)
+  )
+}
+
 export function renderPostcardDataUrl(
   record: SavedBrewRecord,
   theme: PostcardTheme = 'parchment'
@@ -132,7 +144,7 @@ export function renderPostcardDataUrl(
   if (!ctx) return ''
 
   const colors = getThemeColors(theme)
-  const isColdDrink = record.waterTempC <= 15
+  const isColdDrink = isColdBrewRecord(record)
 
   // Background
   ctx.fillStyle = colors.bg

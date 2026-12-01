@@ -129,11 +129,15 @@ export function TastingArchive({
 
   useEffect(() => {
     if (!previewRec) return
+    document.body.classList.add('modal-open')
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setPreviewRec(null)
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      document.body.classList.remove('modal-open')
+      window.removeEventListener('keydown', onKey)
+    }
   }, [previewRec])
 
   const averageFlavorProfile = useMemo<FlavorProfile | null>(() => {
@@ -295,6 +299,29 @@ export function TastingArchive({
         </div>
       </div>
 
+      {/* 4-Hall Collection Passport Progress */}
+      <section className="archive-passport-strip" aria-label="四大展区点亮护照进度">
+        {(['手冲黑咖', '意式奶咖', '冰爽特调', '复古器具'] as const).map((cat) => {
+          const hallItems = COFFEE_EXHIBITS.filter((c) => c.category === cat)
+          const unlockedSet = new Set(records.map((r) => r.coffeeId))
+          const lit = hallItems.filter((c) => unlockedSet.has(c.id)).length
+          const pct = Math.round((lit / Math.max(1, hallItems.length)) * 100)
+          return (
+            <div key={cat} className="archive-passport-cell">
+              <div className="archive-passport-head">
+                <span>{cat}</span>
+                <span className="mono">
+                  {lit} / {hallItems.length}
+                </span>
+              </div>
+              <div className="archive-passport-track" aria-hidden="true">
+                <div className="archive-passport-fill" style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          )
+        })}
+      </section>
+
       {/* Personal Flavor Portrait */}
       {averageFlavorProfile && (
         <section
@@ -327,7 +354,7 @@ export function TastingArchive({
             </p>
             {brewInsights && (
               <p className="mono" style={{ fontSize: '0.8rem', color: 'var(--espresso-600)', margin: '0 0 12px' }}>
-                累计手冲耗豆 {brewInsights.totalBeansG} g · 最常使用器具：{brewInsights.favoriteMethod}（{brewInsights.favoriteMethodCount} 次）
+                累计冲煮耗豆 {brewInsights.totalBeansG} g · 最常使用器具：{brewInsights.favoriteMethod}（{brewInsights.favoriteMethodCount} 次）
               </p>
             )}
             <div className="pill-row" style={{ marginBottom: 14 }}>

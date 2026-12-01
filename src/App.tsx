@@ -114,6 +114,7 @@ export default function App() {
   const [preference, setPreference] = useState<FlavorPreference>({
     style: 'all',
     temperature: 'all',
+    equipment: 'all',
     acidity: 55,
     sweetness: 80,
     body: 65,
@@ -323,6 +324,7 @@ export default function App() {
       setPreference({
         style: 'all',
         temperature: 'all',
+        equipment: 'all',
         acidity: profile.acidity,
         sweetness: profile.sweetness,
         body: profile.body,
@@ -455,6 +457,7 @@ export default function App() {
                   onBrewComplete={() => setHasActiveBrew(false)}
                   onBrewRestart={() => setHasActiveBrew(true)}
                   onGoArchive={() => handleNavigate('archive')}
+                  onOpenQuickFinder={() => setQuickFinderOpen(true)}
                   existingCount={archive.length}
                 />
               </div>
