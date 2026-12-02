@@ -3519,4 +3519,67 @@ input[type='range'].museum-range::-webkit-slider-thumb:hover {
   }
 }
 
+/* ==================== v6.2 Smart 4-Cell Scale, Next-Step Preview & Calculator Bridge ==================== */
+.scale-readout-bar.four-col {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.scale-readout-bar.four-col .scale-cell-val {
+  font-size: 1.02rem;
+}
+
+.next-step-preview-bar {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-brass);
+  background: var(--paper-bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--espresso-800);
+}
+
+.next-step-preview-tag {
+  font-weight: 700;
+  color: var(--brass-700);
+  margin-right: 6px;
+}
+
+.calc-practice-strip {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.calc-practice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.calc-practice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .scale-readout-bar.four-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .calc-practice-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
 

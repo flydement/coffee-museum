@@ -1,7 +1,7 @@
 {
   "name": "拾光咖啡博物馆 · Atelier Café Museum",
   "short_name": "咖啡博物馆",
-  "description": "按风味策展探索世界咖啡馆藏，实时分步引导制作属于你的精品咖啡。",
+  "description": "按风味与萃取器具探索 150 款世界精品咖啡馆藏，14 种动态器具实时分步引导冲煮。",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#F6F1E7",
@@ -13,6 +13,28 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "风味策展台",
+      "short_name": "选口味",
+      "url": "./#curator"
+    },
+    {
+      "name": "150 款馆藏展厅",
+      "short_name": "馆藏展厅",
+      "url": "./#gallery"
+    },
+    {
+      "name": "沉浸式冲煮工坊",
+      "short_name": "冲煮工坊",
+      "url": "./#studio"
+    },
+    {
+      "name": "风味博物与计算器",
+      "short_name": "风味博物",
+      "url": "./#atlas/wheel"
     }
   ]
 }

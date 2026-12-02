@@ -229,6 +229,13 @@ export function MuseumGallery({
     [compareIds]
   )
 
+  const pickRandomFiltered = () => {
+    if (filtered.length === 0) return
+    const pick = filtered[Math.floor(Math.random() * filtered.length)]
+    playGentleChime('tick')
+    onInspect(pick)
+  }
+
   return (
     <div className="view-enter">
       <div className="results-header" style={{ marginBottom: 22 }}>
@@ -239,7 +246,22 @@ export function MuseumGallery({
             收录 {COFFEE_EXHIBITS.length} 款经典与创意馆藏，支持按器具类型、烘焙度与想喝清单检索，或任选两款开启「双豆风味雷达对比」。
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {filtered.length > 0 && (
+            <button
+              id="gallery-random-pick-btn"
+              type="button"
+              className="filter-pill"
+              onClick={pickRandomFiltered}
+              title={
+                hasActiveFilter
+                  ? `从当前匹配的 ${filtered.length} 款馆藏中随机推荐 1 款`
+                  : `从全馆 ${COFFEE_EXHIBITS.length} 款中随机抽选 1 款探索`
+              }
+            >
+              ✦ {hasActiveFilter ? `当前 ${filtered.length} 款随机抽 1 杯` : '随机邂逅 1 款'}
+            </button>
+          )}
           {wishlistIds.size > 0 && (
             <button
               type="button"

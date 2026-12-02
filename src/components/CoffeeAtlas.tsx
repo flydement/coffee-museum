@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BREW_TROUBLESHOOT_CASES,
   COFFEE_ORIGINS,
@@ -14,11 +14,13 @@ import type { AtlasSection, CoffeeExhibit } from '../types/coffee'
 import {
   BEAN_CAFFEINE_OPTIONS,
   BREW_CALC_PRESETS,
+  CALC_STYLE_PRACTICE_IDS,
   calculateBrewMetrics,
+  formatBrewCalcShareText,
   type BeanCaffeineTypeId,
   type BrewCalcStyleId,
 } from '../utils/calculator'
-import { playGentleChime } from '../utils/platform'
+import { copyTextToClipboard, playGentleChime } from '../utils/platform'
 import { CupEmblem } from './Icons'
 
 type BeltFilterId = 'all' | 'africa' | 'americas' | 'asia-pacific'
@@ -196,10 +198,36 @@ export function CoffeeAtlas({
     })
   }, [activeWheelFamily])
 
+  const [copiedCalc, setCopiedCalc] = useState(false)
+  const copyCalcTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyCalcTimerRef.current) window.clearTimeout(copyCalcTimerRef.current)
+    }
+  }, [])
+
   const calcResult = useMemo(
     () => calculateBrewMetrics(calcStyle, calcDose, calcSecond, calcBeanType),
     [calcBeanType, calcDose, calcSecond, calcStyle]
   )
+
+  const calcPracticeExhibits = useMemo(() => {
+    const ids = CALC_STYLE_PRACTICE_IDS[calcStyle]
+    return ids
+      .map((id) => COFFEE_EXHIBITS.find((c) => c.id === id))
+      .filter((c): c is CoffeeExhibit => Boolean(c))
+  }, [calcStyle])
+
+  const handleCopyCalcResult = async () => {
+    const ok = await copyTextToClipboard(formatBrewCalcShareText(calcResult))
+    if (ok) {
+      playGentleChime('tick')
+      setCopiedCalc(true)
+      if (copyCalcTimerRef.current) window.clearTimeout(copyCalcTimerRef.current)
+      copyCalcTimerRef.current = window.setTimeout(() => setCopiedCalc(false), 2200)
+    }
+  }
 
   const processExhibits = useMemo(
     () =>
@@ -1113,6 +1141,72 @@ export function CoffeeAtlas({
                   <span className="spec-kpi-label">占成人日建议上限 (400mg)</span>
                   <span className="spec-kpi-value">{calcResult.dailyPct}%</span>
                 </div>
+              </div>
+            </div>
+
+            {/* Calculator-to-Studio Practice Bridge & One-Click Copy */}
+            <div className="calc-practice-strip">
+              <div className="calc-practice-head">
+                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--espresso-800)' }}>
+                  ✦ 用此「{calcResult.preset.shortLabel}」配比直达馆藏练手：
+                </span>
+                <button
+                  id="calc-copy-ratio-btn"
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ padding: '4px 12px', fontSize: '0.76rem' }}
+                  onClick={handleCopyCalcResult}
+                >
+                  {copiedCalc ? '✓ 已复制换算配比' : '复制当前配比文字'}
+                </button>
+              </div>
+              <div className="calc-practice-grid">
+                {calcPracticeExhibits.map((c) => (
+                  <div key={c.id} className="atlas-mini-exhibit">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <CupEmblem
+                        method={c.method}
+                        liquid={c.palette.liquid}
+                        crema={c.palette.crema}
+                      />
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontFamily: 'var(--font-serif)',
+                            fontWeight: 700,
+                            fontSize: '0.88rem',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {c.name}
+                        </div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--espresso-600)' }}>
+                          {c.exhibitNo} · {c.methodLabel} · {c.recipe.ratioLabel}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+                        onClick={() => onInspect(c)}
+                      >
+                        档案
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+                        onClick={() => onStartBrew(c)}
+                      >
+                        冲煮
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </section>

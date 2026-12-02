@@ -19,7 +19,9 @@ import { sanitizeImportedRecord } from '../src/utils/archive.ts'
 import {
   BEAN_CAFFEINE_OPTIONS,
   BREW_CALC_PRESETS,
+  CALC_STYLE_PRACTICE_IDS,
   calculateBrewMetrics,
+  formatBrewCalcShareText,
 } from '../src/utils/calculator.ts'
 import {
   EQUIPMENT_FILTER_GROUPS,
@@ -30,6 +32,7 @@ import { isColdBrewRecord } from '../src/utils/exportCard.ts'
 import {
   computeCuratorBadges,
   findSimilarExhibits,
+  formatArchiveSummaryText,
   formatRecipeShareText,
   formatSeconds,
   isSoundMuted,
@@ -165,6 +168,17 @@ describe('Coffee Museum Catalog & Data Integrity', () => {
       assert.ok(matched.length >= 1, `Origin ${origin.id} matches 0 exhibits`)
     }
 
+    // Every single exhibit out of all 150 must map to at least one Atlas origin region
+    const unmatchedByAtlas = COFFEE_EXHIBITS.filter(
+      (c) =>
+        !COFFEE_ORIGINS.some((o) =>
+          o.matchKeywords.some(
+            (kw) => c.origin.includes(kw) || c.storyYear.includes(kw) || c.name.includes(kw)
+          )
+        )
+    )
+    assert.equal(unmatchedByAtlas.length, 0, `Unmatched Atlas exhibits: ${unmatchedByAtlas.map((c) => c.id).join(', ')}`)
+
     for (const fam of FLAVOR_WHEEL_FAMILIES) {
       const matched = COFFEE_EXHIBITS.filter((c) => {
         const text = `${c.flavorNotes.join(' ')} ${c.moodTags.join(' ')} ${c.name}`
@@ -192,7 +206,13 @@ describe('Coffee Museum Catalog & Data Integrity', () => {
       )
     }
 
-    assert.ok(COFFEE_TRIVIA_QUESTIONS.length >= 18)
+    for (const [style, pair] of Object.entries(CALC_STYLE_PRACTICE_IDS)) {
+      for (const exId of pair) {
+        assert.ok(idSet.has(exId), `Calculator practice exhibit ${style} -> ${exId} missing`)
+      }
+    }
+
+    assert.ok(COFFEE_TRIVIA_QUESTIONS.length >= 24)
     for (const q of COFFEE_TRIVIA_QUESTIONS) {
       assert.ok(q.correctIndex >= 0 && q.correctIndex < q.options.length)
     }
@@ -233,7 +253,7 @@ describe('Brewing & Matching Algorithms', () => {
     assert.ok(yirgaScore > mandScore, `Expected yirga (${yirgaScore}) > mandheling (${mandScore})`)
   })
 
-  it('computes all 8 curator badges accurately', () => {
+  it('computes all 10 curator badges and archive yearbook report accurately', () => {
     const makeRec = (coffeeId: string, idx: number): SavedBrewRecord => {
       const c = COFFEE_EXHIBITS.find((x) => x.id === coffeeId)!
       return {
@@ -244,6 +264,7 @@ describe('Brewing & Matching Algorithms', () => {
         englishName: c.englishName,
         exhibitNo: c.exhibitNo,
         methodLabel: c.methodLabel,
+        temperature: c.temperature,
         servings: 1,
         doseGrams: c.recipe.doseGrams,
         waterMl: c.recipe.waterMl,
@@ -264,18 +285,30 @@ describe('Brewing & Matching Algorithms', () => {
       'osmanthus-oat-dirty',
       'italian-moka-pot',
       'costa-rica-french-press',
+      'hanoi-egg-coffee',
+      'saigon-ca-phe-sua-da',
     ].map(makeRec)
 
     const badges = computeCuratorBadges(sampleRecords, COFFEE_EXHIBITS, 5)
-    assert.equal(badges.length, 8)
+    assert.equal(badges.length, 10)
     assert.equal(badges.find((b) => b.id === 'first-cup')?.unlocked, true)
     assert.equal(badges.find((b) => b.id === 'pour-over-poet')?.unlocked, true)
     assert.equal(badges.find((b) => b.id === 'milk-alchemist')?.unlocked, true)
     assert.equal(badges.find((b) => b.id === 'retro-craftsman')?.unlocked, true)
+    assert.equal(badges.find((b) => b.id === 'vietnam-nanyang-explorer')?.unlocked, true)
     assert.equal(badges.find((b) => b.id === 'flavor-archivist')?.unlocked, true)
     assert.equal(badges.find((b) => b.id === 'world-collector')?.unlocked, true)
     assert.equal(badges.find((b) => b.id === 'master-curator')?.unlocked, false)
+    assert.equal(badges.find((b) => b.id === 'grand-encyclopedia')?.unlocked, false)
     assert.equal(badges.find((b) => b.id === 'sommelier-scholar')?.unlocked, true)
+
+    const yearbook = formatArchiveSummaryText(sampleRecords, COFFEE_EXHIBITS.length, badges)
+    assert.ok(yearbook.includes('8 / 150'))
+    assert.ok(yearbook.includes('南洋滴漏旅人'))
+
+    const calcShare = formatBrewCalcShareText(calculateBrewMetrics('iced-pourover', 16, 15, 'arabica'))
+    assert.ok(calcShare.includes('日式急冷冰手冲'))
+    assert.ok(calcShare.includes('144ml + 96g冰'))
   })
 
   it('formats shareable recipe text and time strings cleanly', () => {

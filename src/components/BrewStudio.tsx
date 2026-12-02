@@ -278,10 +278,12 @@ export function BrewStudio({
 
   const currentTargetMl = scaled.scaleTarget(currentStep.targetWaterMl)
   const prevTargetMl = scaled.scaleTarget(prevStep?.targetWaterMl) ?? 0
+  const nextStep = stepIndex + 1 < coffee.steps.length ? coffee.steps[stepIndex + 1] : undefined
+  const nextTargetMl = scaled.scaleTarget(nextStep?.targetWaterMl)
 
-  // Speak step guidance aloud when hands-free voice guide is enabled
+  // Speak step guidance aloud when hands-free voice guide is enabled and not globally muted
   useEffect(() => {
-    if (!voiceGuide) {
+    if (!voiceGuide || soundMuted) {
       stopBrewSpeech()
       return
     }
@@ -305,6 +307,7 @@ export function BrewStudio({
     currentStep.title,
     currentTargetMl,
     isComplete,
+    soundMuted,
     stepIndex,
     voiceGuide,
   ])
@@ -315,9 +318,9 @@ export function BrewStudio({
     }
   }, [])
 
-  // Smooth real-time virtual scale readout during pouring steps
+  // Smooth real-time virtual scale readout during active pouring steps
   const liveScaleMl =
-    currentTargetMl && currentStep.isPouring && stepDuration > 0
+    currentTargetMl && currentStep.isPouring && stepDuration > 0 && (isRunning || stepProgress > 0)
       ? Math.round((prevTargetMl + (currentTargetMl - prevTargetMl) * stepProgress) * 10) / 10
       : currentTargetMl
 
@@ -864,32 +867,38 @@ export function BrewStudio({
               </div>
             </div>
 
-            <div className="scale-readout-bar" aria-label="实时电子秤与水温参数">
+            <div className="scale-readout-bar four-col" aria-label="实时电子秤与水温参数">
               <div>
                 <span className="scale-cell-label">咖啡粉量</span>
                 <span className="scale-cell-val">{scaled.doseGrams} g</span>
               </div>
               <div>
                 <span className="scale-cell-label">
-                  {liveScaleMl && isRunning && currentStep.isPouring
+                  {typeof liveScaleMl === 'number' && isRunning && currentStep.isPouring
                     ? '实时跟随秤重'
                     : currentTargetMl
                       ? '本步目标累计'
                       : '目标总液量'}
                 </span>
                 <span className="scale-cell-val">
-                  {liveScaleMl ? `${liveScaleMl} ml` : `${scaled.waterMl} ml`}
+                  {typeof liveScaleMl === 'number' ? `${liveScaleMl} ml` : `${scaled.waterMl} ml`}
                 </span>
               </div>
               <div>
                 <span className="scale-cell-label">
-                  {pourRateMlPerSec ? '建议注水流速' : '建议水温'}
+                  {pourRateMlPerSec
+                    ? `本段 +${Math.max(0, (currentTargetMl ?? 0) - prevTargetMl)}ml`
+                    : '建议总耗时'}
                 </span>
                 <span className="scale-cell-val">
                   {pourRateMlPerSec
                     ? `${pourRateMlPerSec} ml/s`
-                    : `${scaled.waterTempC} °C`}
+                    : formatSeconds(totalTimedSec)}
                 </span>
+              </div>
+              <div>
+                <span className="scale-cell-label">建议水温</span>
+                <span className="scale-cell-val">{scaled.waterTempC} °C</span>
               </div>
             </div>
 
@@ -1044,6 +1053,17 @@ export function BrewStudio({
                       type="button"
                       className="btn btn-ghost btn-sm"
                       onClick={() => {
+                        const next = Math.max(1, remainingRef.current - 10)
+                        remainingRef.current = next
+                        setRemainingSec(next)
+                      }}
+                    >
+                      -10 秒
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
                         const next = remainingRef.current + 10
                         remainingRef.current = next
                         setRemainingSec(next)
@@ -1088,6 +1108,20 @@ export function BrewStudio({
                     )
                   })}
                 </div>
+              </div>
+            )}
+
+            {nextStep && (
+              <div className="next-step-preview-bar" aria-label="下一步操作预告">
+                <span>
+                  <span className="next-step-preview-tag">下一步预告</span>
+                  {nextStep.title}
+                </span>
+                <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--espresso-600)' }}>
+                  {nextTargetMl ? `目标 ${nextTargetMl} ml` : ''}
+                  {nextTargetMl && nextStep.durationSec > 0 ? ' · ' : ''}
+                  {nextStep.durationSec > 0 ? `${nextStep.durationSec}s` : ''}
+                </span>
               </div>
             )}
 

@@ -392,3 +392,32 @@ export function calculateBrewMetrics(
     dailyPct,
   }
 }
+
+export const CALC_STYLE_PRACTICE_IDS: Record<BrewCalcStyleId, [string, string]> = {
+  pourover: ['yunnan-puer-wildflower-honey', 'honduras-sherry-cask-v60'],
+  'iced-pourover': ['colombia-pink-bourbon-iced', 'taiwan-alishan-geisha-v60'],
+  immersion: ['sumatra-mandheling-frenchpress', 'jamaica-blue-mountain-syphon'],
+  aeropress: ['aeropress-world-champ-bypass', 'kenya-aeropress-iced'],
+  coldbrew: ['kyoto-cold-brew', 'nitro-velvet-cold-brew'],
+  espresso: ['classic-espresso', 'melbourne-magic-coffee'],
+  'milk-coffee': ['velvet-flat-white', 'black-sesame-velvet-latte'],
+  'moka-phin': ['saigon-ca-phe-sua-da', 'cuban-cafecito-moka-espuma'],
+}
+
+export function formatBrewCalcShareText(out: BrewCalcOutput): string {
+  const ratioLine =
+    out.preset.secondMode === 'milk-ml'
+      ? `粉量 ${out.clampedDose}g + 鲜奶/植物奶 ${out.clampedSecond}ml`
+      : `粉量 ${out.clampedDose}g · 粉水比 1:${out.preset.stepSecond < 1 ? out.clampedSecond.toFixed(1) : out.clampedSecond}`
+  return [
+    `☕ 拾光咖啡博物馆 · 万能粉水比换算卡`,
+    `品类：${out.preset.label}（${out.styleBadge}）`,
+    `配比：${ratioLine}`,
+    `• ${out.primaryMetricLabel}：${out.primaryMetricValue}`,
+    `• ${out.secondaryMetricLabel}：${out.secondaryMetricValue}`,
+    `• 预估咖啡因（${out.beanOption.shortLabel}）：≈ ${out.estCaffeineMg} mg（占每日建议上限 ${out.dailyPct}%）`,
+    `• 建议水温 / 节奏：${out.preset.tempGuide}`,
+    `• 建议研磨度：${out.preset.grindGuide}`,
+  ].join('\n')
+}
+

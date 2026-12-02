@@ -291,6 +291,10 @@ export function computeCuratorBadges(
     return item?.category === '复古器具'
   }).length
   const noteCount = records.filter((r) => r.tastingNote.trim().length >= 4).length
+  const phinCount = records.filter((r) => {
+    const item = allCoffees.find((c) => c.id === r.coffeeId)
+    return item?.method === 'phin'
+  }).length
 
   return [
     {
@@ -322,6 +326,13 @@ export function computeCuratorBadges(
       progress: `${Math.min(2, retroCount)} / 2`,
     },
     {
+      id: 'vietnam-nanyang-explorer',
+      title: '南洋滴漏旅人',
+      subtitle: '用越南/南洋 Phin 滴漏壶完成 2 款特色咖啡',
+      unlocked: phinCount >= 2,
+      progress: `${Math.min(2, phinCount)} / 2`,
+    },
+    {
       id: 'flavor-archivist',
       title: '风味品鉴策展人',
       subtitle: '为 3 杯咖啡写下专属风味品鉴手记',
@@ -343,6 +354,13 @@ export function computeCuratorBadges(
       progress: `${Math.min(10, uniqueIds.size)} / 10`,
     },
     {
+      id: 'grand-encyclopedia',
+      title: '百豆风味大藏家',
+      subtitle: '在 150 款常设大展中点亮 25 款不同世界咖啡',
+      unlocked: uniqueIds.size >= 25,
+      progress: `${Math.min(25, uniqueIds.size)} / 25`,
+    },
+    {
       id: 'sommelier-scholar',
       title: '咖啡博物学者',
       subtitle: '在「风味博物」趣味问答单轮答对 4 题以上',
@@ -351,3 +369,32 @@ export function computeCuratorBadges(
     },
   ]
 }
+
+export function formatArchiveSummaryText(
+  records: SavedBrewRecord[],
+  totalCatalog: number,
+  badges: CuratorBadge[]
+): string {
+  const uniqueCount = new Set(records.map((r) => r.coffeeId)).size
+  const totalBeansG =
+    Math.round(
+      records.reduce((sum, r) => sum + (Number.isFinite(r.doseGrams) ? r.doseGrams : 0), 0) * 10
+    ) / 10
+  const avgRating =
+    records.length > 0
+      ? (records.reduce((sum, r) => sum + r.rating, 0) / records.length).toFixed(1)
+      : '—'
+  const unlockedNames = badges.filter((b) => b.unlocked).map((b) => b.title)
+  const latestNames = records.slice(0, 3).map((r) => r.coffeeName)
+
+  return [
+    `☕ 我的「拾光咖啡博物馆」个人馆藏年鉴`,
+    `• 累计手冲/制作：${records.length} 杯（总耗豆 ${totalBeansG} g）`,
+    `• 已点亮世界展品：${uniqueCount} / ${totalCatalog} 款`,
+    `• 平均风味评分：${avgRating} ★`,
+    `• 已获策展徽章（${unlockedNames.length}/${badges.length}）：${unlockedNames.length > 0 ? unlockedNames.join(' · ') : '探索启程中'}`,
+    ...(latestNames.length > 0 ? [`• 最近品鉴：${latestNames.join(' / ')}`] : []),
+    `体验地址：https://flydement.github.io/coffee-museum/`,
+  ].join('\n')
+}
+

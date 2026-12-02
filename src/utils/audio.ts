@@ -4,6 +4,8 @@ let sharedCtx: AudioContext | null = null
 let globalSoundMuted = false
 let ambienceNodes: {
   source: AudioBufferSourceNode
+  highpass: BiquadFilterNode
+  lowpass: BiquadFilterNode
   gain: GainNode
   crackleTimer: number
 } | null = null
@@ -87,7 +89,7 @@ export function setCafeAmbience(enabled: boolean): boolean {
   try {
     if (!enabled) {
       if (ambienceNodes) {
-        const { source, gain, crackleTimer } = ambienceNodes
+        const { source, highpass, lowpass, gain, crackleTimer } = ambienceNodes
         window.clearInterval(crackleTimer)
         const ctx = sharedCtx
         if (ctx) {
@@ -96,6 +98,9 @@ export function setCafeAmbience(enabled: boolean): boolean {
             try {
               source.stop()
               source.disconnect()
+              highpass.disconnect()
+              lowpass.disconnect()
+              gain.disconnect()
             } catch {
               // ignore
             }
@@ -161,7 +166,7 @@ export function setCafeAmbience(enabled: boolean): boolean {
       osc.stop(now + 0.03)
     }, 650)
 
-    ambienceNodes = { source, gain: masterGain, crackleTimer }
+    ambienceNodes = { source, highpass, lowpass, gain: masterGain, crackleTimer }
     return true
   } catch {
     return false

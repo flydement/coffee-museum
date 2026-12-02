@@ -14,7 +14,12 @@ import {
   POSTCARD_THEME_OPTIONS,
   renderPostcardDataUrl,
 } from '../utils/exportCard'
-import { computeCuratorBadges } from '../utils/platform'
+import {
+  computeCuratorBadges,
+  copyTextToClipboard,
+  formatArchiveSummaryText,
+  playGentleChime,
+} from '../utils/platform'
 import { FlavorRadar } from './FlavorRadar'
 import { CupEmblem } from './Icons'
 
@@ -167,6 +172,15 @@ export function TastingArchive({
     return renderPostcardDataUrl(previewRec, postcardTheme)
   }, [postcardTheme, previewRec])
 
+  const handleCopyYearbook = async () => {
+    const summary = formatArchiveSummaryText(records, COFFEE_EXHIBITS.length, badges)
+    const ok = await copyTextToClipboard(summary)
+    if (ok) {
+      playGentleChime('tick')
+      setBackupNotice('已复制「我的咖啡馆藏年鉴战报」，可直接粘贴分享')
+    }
+  }
+
   const handleExportJson = () => {
     const blob = new Blob([JSON.stringify(records, null, 2)], {
       type: 'application/json',
@@ -225,13 +239,23 @@ export function TastingArchive({
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {records.length > 0 && (
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={handleExportJson}
-            >
-              导出备份 JSON
-            </button>
+            <>
+              <button
+                id="archive-copy-yearbook-btn"
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={handleCopyYearbook}
+              >
+                复制馆藏战报
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={handleExportJson}
+              >
+                导出备份 JSON
+              </button>
+            </>
           )}
           <button
             type="button"
