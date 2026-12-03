@@ -14,6 +14,7 @@ import {
   matchesEquipmentFilter,
   type EquipmentFilterId,
 } from '../utils/equipment'
+import { buildBeginnerRecipeSummary } from '../utils/beginnerGuide'
 import {
   copyTextToClipboard,
   findSimilarExhibits,
@@ -1134,6 +1135,16 @@ function SpecimenModal({
                 </span>
               </div>
             </div>
+
+            {(() => {
+              const guide = buildBeginnerRecipeSummary(coffee, scaled)
+              return (
+                <div className="specimen-household-strip">
+                  <strong>🏠 家用无秤参考：</strong>
+                  🥄 {guide.spoonText} · 💧 {guide.waterText} · 🔥 {guide.tempText} · 🧂 {guide.grindText}
+                </div>
+              )
+            })()}
 
             <div className="spec-kpi" style={{ marginBottom: 14 }}>
               <span className="spec-kpi-label">研磨粗细刻度（1 极细 — 10 极粗）</span>

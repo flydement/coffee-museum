@@ -336,6 +336,34 @@ export function FlavorCurator({
               查看今日展签 →
             </button>
           </div>
+          <div className="beginner-starter-strip" aria-label="新手零失败入门速冲">
+            <span className="beginner-starter-label">🌱 新手零失败第 1 杯：</span>
+            <div className="beginner-starter-pills">
+              {[
+                { id: 'colombia-pink-bourbon-clever', label: '聪明杯零翻车' },
+                { id: 'yunnan-puer-wildflower-honey', label: '云南百花蜜手冲' },
+                { id: 'costa-rica-french-press', label: '法压壶懒人泡' },
+                { id: 'saigon-ca-phe-sua-da', label: '西贡冰炼乳' },
+              ].map((starter) => {
+                const target = COFFEE_EXHIBITS.find((c) => c.id === starter.id)
+                if (!target) return null
+                return (
+                  <button
+                    key={starter.id}
+                    type="button"
+                    className="mood-pill"
+                    style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                    onClick={() => {
+                      playGentleChime('tick')
+                      onStartBrew(target)
+                    }}
+                  >
+                    {starter.label} →
+                  </button>
+                )
+              })}
+            </div>
+          </div>
           <div className="hero-metrics">
             <div>
               <div className="hero-metric-val">{COFFEE_EXHIBITS.length}</div>

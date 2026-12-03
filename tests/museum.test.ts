@@ -17,6 +17,14 @@ import { EXHIBIT_EXTRAS, getDailyFeaturedIndex } from '../src/data/exhibitExtras
 import type { SavedBrewRecord } from '../src/types/coffee.ts'
 import { sanitizeImportedRecord } from '../src/utils/archive.ts'
 import {
+  buildBeginnerRecipeSummary,
+  buildBeginnerStepCue,
+  formatGrindEveryday,
+  formatHouseholdDose,
+  formatHouseholdVolume,
+  formatTempEveryday,
+} from '../src/utils/beginnerGuide.ts'
+import {
   BEAN_CAFFEINE_OPTIONS,
   BREW_CALC_PRESETS,
   CALC_STYLE_PRACTICE_IDS,
@@ -619,6 +627,58 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
     )
     assert.equal(importedIced?.temperature, '冷饮')
   })
+
+  it('translates all 150 exhibits and brewing steps into beginner-friendly household guides', () => {
+    // Household dose conversions
+    assert.equal(formatHouseholdDose(15), '约 1.5 平勺咖啡粉')
+    assert.equal(formatHouseholdDose(20), '约 2 平勺咖啡粉')
+    assert.equal(formatHouseholdDose(2), '约 0.5 平勺咖啡粉')
+
+    // Household volume brackets
+    assert.equal(formatHouseholdVolume(0), '无需加水')
+    assert.ok(formatHouseholdVolume(35).includes('汤匙'))
+    assert.ok(formatHouseholdVolume(150).includes('半杯'))
+    assert.ok(formatHouseholdVolume(240).includes('八分满'))
+    assert.ok(formatHouseholdVolume(500).includes('2 杯'))
+
+    // Everyday water temperature & grind analogies
+    assert.ok(formatTempEveryday(4).includes('冷水'))
+    assert.ok(formatTempEveryday(85).includes('2 分钟'))
+    assert.ok(formatTempEveryday(88).includes('1 分钟'))
+    assert.ok(formatTempEveryday(92).includes('30 秒'))
+    assert.ok(formatTempEveryday(96).includes('10 秒'))
+
+    assert.ok(formatGrindEveryday(2).includes('面粉'))
+    assert.ok(formatGrindEveryday(5).includes('白砂糖'))
+    assert.ok(formatGrindEveryday(9).includes('黑胡椒'))
+
+    // Every single one of the 150 exhibits & all their steps produce valid beginner cues
+    for (const coffee of COFFEE_EXHIBITS) {
+      const scaled = scaleRecipe(coffee, 1, 'balanced')
+      const summary = buildBeginnerRecipeSummary(coffee, scaled)
+      assert.ok(summary.spoonText.includes('平勺'), `Missing spoonText for ${coffee.id}`)
+      assert.ok(summary.waterText.length > 0, `Missing waterText for ${coffee.id}`)
+      assert.ok(summary.tempText.length > 0, `Missing tempText for ${coffee.id}`)
+      assert.ok(summary.grindText.length > 0, `Missing grindText for ${coffee.id}`)
+      assert.ok(summary.zeroScaleTip.length >= 10, `Missing zeroScaleTip for ${coffee.id}`)
+
+      let prevTarget = 0
+      for (const step of coffee.steps) {
+        const curTarget = scaled.scaleTarget(step.targetWaterMl)
+        const cue = buildBeginnerStepCue(coffee, step, curTarget, prevTarget)
+        assert.ok(cue.badge.length > 0, `Missing badge on ${coffee.id}/${step.id}`)
+        assert.ok(cue.headline.length > 0, `Missing headline on ${coffee.id}/${step.id}`)
+        assert.ok(cue.paceTip.length > 0, `Missing paceTip on ${coffee.id}/${step.id}`)
+        if (typeof curTarget === 'number' && curTarget > prevTarget && step.phase === 'pour') {
+          assert.ok(cue.deltaWaterText?.includes(`${curTarget - prevTarget} ml`))
+        }
+        if (typeof curTarget === 'number') {
+          prevTarget = curTarget
+        }
+      }
+    }
+  })
 })
+
 
 

@@ -8,6 +8,11 @@ import type {
   TasteCustomizePreset,
 } from '../types/coffee'
 import {
+  buildBeginnerRecipeSummary,
+  buildBeginnerStepCue,
+  type BrewGuideMode,
+} from '../utils/beginnerGuide'
+import {
   downloadTastingPostcard,
   POSTCARD_THEME_OPTIONS,
   renderPostcardDataUrl,
@@ -26,6 +31,16 @@ import { buildShareUrl } from '../utils/router'
 import { BrewAnimation } from './BrewAnimation'
 import { FlavorRadar } from './FlavorRadar'
 import { SearchIcon, SoundIcon } from './Icons'
+
+const BREW_MODE_STORAGE_KEY = 'atelier_coffee_museum_brew_mode_v1'
+
+function loadBrewGuideMode(): BrewGuideMode {
+  try {
+    return window.localStorage.getItem(BREW_MODE_STORAGE_KEY) === 'pro' ? 'pro' : 'simple'
+  } catch {
+    return 'simple'
+  }
+}
 
 const QUICK_TASTING_CHIPS = [
   '花果香清晰',
@@ -72,6 +87,9 @@ export function BrewStudio({
   onOpenQuickFinder,
   existingCount,
 }: BrewStudioProps) {
+  const [guideMode, setGuideMode] = useState<BrewGuideMode>(() => loadBrewGuideMode())
+  const [showStepsOutline, setShowStepsOutline] = useState(false)
+  const [showBeginnerSos, setShowBeginnerSos] = useState(false)
   const [stepIndex, setStepIndex] = useState(0)
   const [remainingSec, setRemainingSec] = useState(coffee.steps[0]?.durationSec ?? 0)
   const [isRunning, setIsRunning] = useState(false)
@@ -89,9 +107,25 @@ export function BrewStudio({
   const [savedRecord, setSavedRecord] = useState<SavedBrewRecord | null>(null)
   const [postcardTheme, setPostcardTheme] = useState<PostcardTheme>('parchment')
 
+  const isSimpleMode = guideMode === 'simple'
+
+  const handleChangeGuideMode = (nextMode: BrewGuideMode) => {
+    setGuideMode(nextMode)
+    if (!soundMuted) playGentleChime('tick')
+    try {
+      window.localStorage.setItem(BREW_MODE_STORAGE_KEY, nextMode)
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   const currentStep = coffee.steps[stepIndex] ?? coffee.steps[0]
   const prevStep = stepIndex > 0 ? coffee.steps[stepIndex - 1] : undefined
   const scaled = scaleRecipe(coffee, servings, tastePreset)
+  const beginnerSummary = useMemo(
+    () => buildBeginnerRecipeSummary(coffee, scaled),
+    [coffee, scaled]
+  )
 
   const remainingRef = useRef(remainingSec)
   useEffect(() => {
@@ -280,6 +314,10 @@ export function BrewStudio({
   const prevTargetMl = scaled.scaleTarget(prevStep?.targetWaterMl) ?? 0
   const nextStep = stepIndex + 1 < coffee.steps.length ? coffee.steps[stepIndex + 1] : undefined
   const nextTargetMl = scaled.scaleTarget(nextStep?.targetWaterMl)
+  const beginnerCue = useMemo(
+    () => buildBeginnerStepCue(coffee, currentStep, currentTargetMl, prevTargetMl),
+    [coffee, currentStep, currentTargetMl, prevTargetMl]
+  )
 
   // Speak step guidance aloud when hands-free voice guide is enabled and not globally muted
   useEffect(() => {
@@ -297,16 +335,23 @@ export function BrewStudio({
       speakBrewPrompt(`恭喜，你的${coffee.name}已冲煮完成，${tempPhrase}`)
       return
     }
+    if (isSimpleMode) {
+      const durPhrase = currentStep.durationSec > 0 ? `，计时 ${currentStep.durationSec} 秒` : ''
+      speakBrewPrompt(`第 ${stepIndex + 1} 步，${beginnerCue.headline}${durPhrase}。`)
+      return
+    }
     const targetPhrase = currentTargetMl ? `，目标累计液量 ${currentTargetMl} 毫升` : ''
     const durPhrase = currentStep.durationSec > 0 ? `，计时 ${currentStep.durationSec} 秒` : ''
     speakBrewPrompt(`第 ${stepIndex + 1} 步，${currentStep.title}${targetPhrase}${durPhrase}。`)
   }, [
+    beginnerCue.headline,
     coffee.name,
     coffee.temperature,
     currentStep.durationSec,
     currentStep.title,
     currentTargetMl,
     isComplete,
+    isSimpleMode,
     soundMuted,
     stepIndex,
     voiceGuide,
@@ -541,8 +586,29 @@ export function BrewStudio({
         </div>
 
         <div className="studio-topbar-actions">
+          <div className="brew-mode-switcher" role="group" aria-label="冲煮引导模式">
+            <button
+              id="studio-mode-simple-btn"
+              type="button"
+              className={`brew-mode-btn ${isSimpleMode ? 'active' : ''}`}
+              onClick={() => handleChangeGuideMode('simple')}
+              title="新手极简模式：家用勺/杯直观换算 + 大字号一步一指令"
+            >
+              🌱 新手极简
+            </button>
+            <button
+              id="studio-mode-pro-btn"
+              type="button"
+              className={`brew-mode-btn ${!isSimpleMode ? 'active' : ''}`}
+              onClick={() => handleChangeGuideMode('pro')}
+              title="专业参数模式：实时电子秤流速、口味微调与全程时间轴"
+            >
+              ⚙ 专业参数
+            </button>
+          </div>
+
           <div className="serving-switcher" role="group" aria-label="调整杯数">
-            {[1, 1.5, 2].map((s) => (
+            {(isSimpleMode ? [1, 2] : [1, 1.5, 2]).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -555,23 +621,13 @@ export function BrewStudio({
           </div>
 
           <button
-            id="studio-autoadvance-btn"
-            type="button"
-            className={`icon-pill-btn ${autoAdvance ? 'active' : ''}`}
-            onClick={() => setAutoAdvance((a) => !a)}
-            title="开启后倒计时归零将自动切换到下一步并继续计时，解放持壶双手"
-          >
-            <span>{autoAdvance ? '✓ 自动连贯跳步' : '手动切步'}</span>
-          </button>
-
-          <button
             id="studio-voice-btn"
             type="button"
             className={`icon-pill-btn ${voiceGuide ? 'active' : ''}`}
             onClick={() => setVoiceGuide((v) => !v)}
-            title="开启中文语音播报每一步骤与目标水量，彻底解放持壶双手"
+            title="开启中文语音播报每一步骤，彻底解放持壶双手"
           >
-            <span>{voiceGuide ? '🎙 语音导引中' : '🎙 语音播报'}</span>
+            <span>{voiceGuide ? '🎙 语音导引中' : isSimpleMode ? '🎙 听语音跟着做' : '🎙 语音播报'}</span>
           </button>
 
           <button
@@ -585,30 +641,44 @@ export function BrewStudio({
             <span>{soundMuted ? '已静音' : '提示音'}</span>
           </button>
 
-          <button
-            id="studio-copy-recipe-btn"
-            type="button"
-            className={`icon-pill-btn ${copiedRecipe ? 'active' : ''}`}
-            onClick={handleCopyStudioRecipe}
-            title="将当前杯数与口味档的完整参数复制为文字配方"
-          >
-            <span>{copiedRecipe ? '✓ 已复制配方' : '复制配方'}</span>
-          </button>
+          {!isSimpleMode && (
+            <>
+              <button
+                id="studio-autoadvance-btn"
+                type="button"
+                className={`icon-pill-btn ${autoAdvance ? 'active' : ''}`}
+                onClick={() => setAutoAdvance((a) => !a)}
+                title="开启后倒计时归零将自动切换到下一步并继续计时，解放持壶双手"
+              >
+                <span>{autoAdvance ? '✓ 自动连贯跳步' : '手动切步'}</span>
+              </button>
 
-          <button
-            id="studio-copy-link-btn"
-            type="button"
-            className={`icon-pill-btn ${copiedLink ? 'active' : ''}`}
-            onClick={handleCopyBrewLink}
-            title="复制此款咖啡冲煮工坊的直达链接"
-          >
-            <span>{copiedLink ? '✓ 已复制链接' : '分享链接'}</span>
-          </button>
+              <button
+                id="studio-copy-recipe-btn"
+                type="button"
+                className={`icon-pill-btn ${copiedRecipe ? 'active' : ''}`}
+                onClick={handleCopyStudioRecipe}
+                title="将当前杯数与口味档的完整参数复制为文字配方"
+              >
+                <span>{copiedRecipe ? '✓ 已复制配方' : '复制配方'}</span>
+              </button>
+
+              <button
+                id="studio-copy-link-btn"
+                type="button"
+                className={`icon-pill-btn ${copiedLink ? 'active' : ''}`}
+                onClick={handleCopyBrewLink}
+                title="复制此款咖啡冲煮工坊的直达链接"
+              >
+                <span>{copiedLink ? '✓ 已复制链接' : '分享链接'}</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Interactive Taste Customizer Strip (before completion) */}
-      {!isComplete && (
+      {/* Interactive Taste Customizer Strip (Pro mode, before completion) */}
+      {!isComplete && !isSimpleMode && (
         <section className="taste-customizer-panel" aria-label="口味定制微调">
           <div
             style={{
@@ -856,100 +926,154 @@ export function BrewStudio({
                 stepProgress={stepProgress}
               />
 
-              <div
-                style={{
-                  fontSize: '0.82rem',
-                  color: 'var(--espresso-600)',
-                  marginTop: 6,
-                }}
-              >
-                研磨建议：{coffee.recipe.grindDesc}
-              </div>
+              {!isSimpleMode && (
+                <div
+                  style={{
+                    fontSize: '0.82rem',
+                    color: 'var(--espresso-600)',
+                    marginTop: 6,
+                  }}
+                >
+                  研磨建议：{coffee.recipe.grindDesc}
+                </div>
+              )}
             </div>
 
-            <div className="scale-readout-bar four-col" aria-label="实时电子秤与水温参数">
-              <div>
-                <span className="scale-cell-label">咖啡粉量</span>
-                <span className="scale-cell-val">{scaled.doseGrams} g</span>
-              </div>
-              <div>
-                <span className="scale-cell-label">
-                  {typeof liveScaleMl === 'number' && isRunning && currentStep.isPouring
-                    ? '实时跟随秤重'
-                    : currentTargetMl
-                      ? '本步目标累计'
-                      : '目标总液量'}
-                </span>
-                <span className="scale-cell-val">
-                  {typeof liveScaleMl === 'number' ? `${liveScaleMl} ml` : `${scaled.waterMl} ml`}
-                </span>
-              </div>
-              <div>
-                <span className="scale-cell-label">
-                  {pourRateMlPerSec
-                    ? `本段 +${Math.max(0, (currentTargetMl ?? 0) - prevTargetMl)}ml`
-                    : '建议总耗时'}
-                </span>
-                <span className="scale-cell-val">
-                  {pourRateMlPerSec
-                    ? `${pourRateMlPerSec} ml/s`
-                    : formatSeconds(totalTimedSec)}
-                </span>
-              </div>
-              <div>
-                <span className="scale-cell-label">建议水温</span>
-                <span className="scale-cell-val">{scaled.waterTempC} °C</span>
-              </div>
-            </div>
+            {isSimpleMode ? (
+              <>
+                <div className="beginner-prep-strip" aria-label="家用无秤直观备料参考">
+                  <div className="beginner-prep-tile">
+                    <span className="beginner-prep-k">🥄 咖啡粉用量</span>
+                    <span className="beginner-prep-v">{beginnerSummary.spoonText}</span>
+                    <span className="beginner-prep-sub mono">参考克重 {scaled.doseGrams} g</span>
+                  </div>
+                  <div className="beginner-prep-tile">
+                    <span className="beginner-prep-k">💧 用水参考</span>
+                    <span className="beginner-prep-v">{beginnerSummary.waterText}</span>
+                    <span className="beginner-prep-sub mono">总水量 {scaled.waterMl} ml</span>
+                  </div>
+                  <div className="beginner-prep-tile">
+                    <span className="beginner-prep-k">🔥 水温怎么控</span>
+                    <span className="beginner-prep-v">{beginnerSummary.tempText}</span>
+                    <span className="beginner-prep-sub mono">约 {scaled.waterTempC} °C</span>
+                  </div>
+                  <div className="beginner-prep-tile">
+                    <span className="beginner-prep-k">🧂 磨豆粗细</span>
+                    <span className="beginner-prep-v">{beginnerSummary.grindText}</span>
+                    <span className="beginner-prep-sub">{coffee.recipe.grindDesc}</span>
+                  </div>
+                  {beginnerSummary.milkText && (
+                    <div className="beginner-prep-tile">
+                      <span className="beginner-prep-k">🥛 奶液 / 辅料</span>
+                      <span className="beginner-prep-v">{beginnerSummary.milkText}</span>
+                      {scaled.milkMl ? (
+                        <span className="beginner-prep-sub mono">约 {scaled.milkMl} ml</span>
+                      ) : null}
+                    </div>
+                  )}
+                  {beginnerSummary.iceText && (
+                    <div className="beginner-prep-tile">
+                      <span className="beginner-prep-k">🧊 冰块准备</span>
+                      <span className="beginner-prep-v">{beginnerSummary.iceText}</span>
+                      {scaled.iceGrams ? (
+                        <span className="beginner-prep-sub mono">约 {scaled.iceGrams} g</span>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
 
-            <div className="brew-timeline-box" aria-label="萃取节奏总览时间轴">
-              <div className="brew-timeline-head">
-                <span>全程萃取时间轴</span>
-                <span className="mono">
-                  已用 {formatSeconds(totalElapsedSec)} / 总长 {formatSeconds(totalTimedSec)} · 剩余 {formatSeconds(totalRemainingSec)}
-                </span>
-              </div>
-              <div className="brew-timeline-bar">
-                {coffee.steps.map((s, idx) => {
-                  const weight = s.durationSec > 0 ? Math.max(14, (s.durationSec / totalTimedSec) * 100) : 14
-                  const stepTarget = scaled.scaleTarget(s.targetWaterMl)
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className={`brew-timeline-seg ${
-                        idx < stepIndex ? 'done' : idx === stepIndex ? 'active' : ''
-                      }`}
-                      style={{ flexGrow: weight }}
-                      title={`${s.title} (${s.durationSec > 0 ? `${s.durationSec}s` : '准备'}${
-                        stepTarget ? ` · 目标 ${stepTarget}ml` : ''
-                      })`}
-                      onClick={() => goToStep(idx, false)}
-                    >
-                      <span className="mono">{s.durationSec > 0 ? `${s.durationSec}s` : '备'}</span>
-                      {stepTarget ? <small className="mono">{stepTarget}ml</small> : null}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
+                <div className="beginner-zero-scale-tip" role="note">
+                  <strong>💡 没电子秤也能冲好：</strong>
+                  {beginnerSummary.zeroScaleTip}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="scale-readout-bar four-col" aria-label="实时电子秤与水温参数">
+                  <div>
+                    <span className="scale-cell-label">咖啡粉量</span>
+                    <span className="scale-cell-val">{scaled.doseGrams} g</span>
+                  </div>
+                  <div>
+                    <span className="scale-cell-label">
+                      {typeof liveScaleMl === 'number' && isRunning && currentStep.isPouring
+                        ? '实时跟随秤重'
+                        : currentTargetMl
+                          ? '本步目标累计'
+                          : '目标总液量'}
+                    </span>
+                    <span className="scale-cell-val">
+                      {typeof liveScaleMl === 'number' ? `${liveScaleMl} ml` : `${scaled.waterMl} ml`}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="scale-cell-label">
+                      {pourRateMlPerSec
+                        ? `本段 +${Math.max(0, (currentTargetMl ?? 0) - prevTargetMl)}ml`
+                        : '建议总耗时'}
+                    </span>
+                    <span className="scale-cell-val">
+                      {pourRateMlPerSec
+                        ? `${pourRateMlPerSec} ml/s`
+                        : formatSeconds(totalTimedSec)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="scale-cell-label">建议水温</span>
+                    <span className="scale-cell-val">{scaled.waterTempC} °C</span>
+                  </div>
+                </div>
 
-            <div
-              style={{
-                marginTop: 12,
-                fontSize: '0.78rem',
-                color: 'var(--espresso-400)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 8,
-              }}
-            >
-              <span>
-                水温：{scaled.waterTempC}°C · 粉水比 {coffee.recipe.ratioLabel}
-              </span>
-              <span>快捷键：空格计时 · ←/→ 切步 · R 重置 · M 静音</span>
-            </div>
+                <div className="brew-timeline-box" aria-label="萃取节奏总览时间轴">
+                  <div className="brew-timeline-head">
+                    <span>全程萃取时间轴</span>
+                    <span className="mono">
+                      已用 {formatSeconds(totalElapsedSec)} / 总长 {formatSeconds(totalTimedSec)} · 剩余 {formatSeconds(totalRemainingSec)}
+                    </span>
+                  </div>
+                  <div className="brew-timeline-bar">
+                    {coffee.steps.map((s, idx) => {
+                      const weight = s.durationSec > 0 ? Math.max(14, (s.durationSec / totalTimedSec) * 100) : 14
+                      const stepTarget = scaled.scaleTarget(s.targetWaterMl)
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          className={`brew-timeline-seg ${
+                            idx < stepIndex ? 'done' : idx === stepIndex ? 'active' : ''
+                          }`}
+                          style={{ flexGrow: weight }}
+                          title={`${s.title} (${s.durationSec > 0 ? `${s.durationSec}s` : '准备'}${
+                            stepTarget ? ` · 目标 ${stepTarget}ml` : ''
+                          })`}
+                          onClick={() => goToStep(idx, false)}
+                        >
+                          <span className="mono">{s.durationSec > 0 ? `${s.durationSec}s` : '备'}</span>
+                          {stepTarget ? <small className="mono">{stepTarget}ml</small> : null}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 12,
+                    fontSize: '0.78rem',
+                    color: 'var(--espresso-400)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                  }}
+                >
+                  <span>
+                    水温：{scaled.waterTempC}°C · 粉水比 {coffee.recipe.ratioLabel}
+                  </span>
+                  <span>快捷键：空格计时 · ←/→ 切步 · R 重置 · M 静音</span>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Right Coach Instructions & Real-time Timer */}
@@ -971,19 +1095,36 @@ export function BrewStudio({
             <div className="active-step-header">
               <div>
                 <div className="step-index-tag">
-                  STEP {String(stepIndex + 1).padStart(2, '0')} OF{' '}
-                  {String(coffee.steps.length).padStart(2, '0')}
+                  {isSimpleMode
+                    ? `第 ${stepIndex + 1} 步 / 共 ${coffee.steps.length} 步`
+                    : `STEP ${String(stepIndex + 1).padStart(2, '0')} OF ${String(coffee.steps.length).padStart(2, '0')}`}
                 </div>
                 <h2 className="step-title">{currentStep.title}</h2>
               </div>
               {currentTargetMl ? (
-                <span className="tag tag-brass mono">目标 {currentTargetMl} ml</span>
+                <span className="tag tag-brass mono">
+                  {isSimpleMode ? `累计约 ${currentTargetMl} ml` : `目标 ${currentTargetMl} ml`}
+                </span>
               ) : (
                 <span className="tag">准备阶段</span>
               )}
             </div>
 
-            <p className="step-instruction">{currentStep.instruction}</p>
+            {isSimpleMode ? (
+              <div className="beginner-action-hero" aria-label="当前一步动作指引">
+                <span className="beginner-action-badge">{beginnerCue.badge}</span>
+                <p className="beginner-action-headline">{beginnerCue.headline}</p>
+                <p className="beginner-action-pace">{beginnerCue.paceTip}</p>
+                {beginnerCue.deltaWaterText && (
+                  <div className="beginner-delta-pill">
+                    <span>💧</span>
+                    <span>{beginnerCue.deltaWaterText}</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="step-instruction">{currentStep.instruction}</p>
+            )}
 
             {/* Interactive Step Timer */}
             {currentStep.durationSec > 0 ? (
@@ -1022,78 +1163,144 @@ export function BrewStudio({
                 <div className="timer-controls">
                   <div style={{ fontSize: '0.84rem', color: 'var(--espresso-600)' }}>
                     {remainingSec === 0
-                      ? '✓ 本步骤建议计时已完成，可以进入下一步'
+                      ? '✓ 这一步已经完成！点击按钮轻松进入下一步'
                       : isRunning
-                        ? pourRateMlPerSec
-                          ? `正在实时导引注水（保持约 ${pourRateMlPerSec} ml/s 稳定水流）…`
-                          : '正在稳定计时中，保持呼吸与节奏…'
-                        : `建议本步耗时 ${currentStep.durationSec} 秒，准备好即可开始计时`}
+                        ? isSimpleMode
+                          ? '正在贴心计时中，按上方大字提示稳稳操作就好…'
+                          : pourRateMlPerSec
+                            ? `正在实时导引注水（保持约 ${pourRateMlPerSec} ml/s 稳定水流）…`
+                            : '正在稳定计时中，保持呼吸与节奏…'
+                        : isSimpleMode
+                          ? `本步只需 ${currentStep.durationSec} 秒，准备好就点下方按钮`
+                          : `建议本步耗时 ${currentStep.durationSec} 秒，准备好即可开始计时`}
                   </div>
-                  <div className="timer-btn-row">
-                    <button
-                      id="studio-timer-toggle-btn"
-                      type="button"
-                      className={`btn btn-sm ${isRunning ? 'btn-brass' : 'btn-primary'}`}
-                      onClick={toggleOrRestartTimer}
-                    >
-                      {isRunning ? '暂停计时' : remainingSec === 0 ? '重新计时' : '开始计时'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => {
-                        setIsRunning(false)
-                        remainingRef.current = currentStep.durationSec
-                        setRemainingSec(currentStep.durationSec)
-                      }}
-                    >
-                      重置
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => {
-                        const next = Math.max(1, remainingRef.current - 10)
-                        remainingRef.current = next
-                        setRemainingSec(next)
-                      }}
-                    >
-                      -10 秒
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => {
-                        const next = remainingRef.current + 10
-                        remainingRef.current = next
-                        setRemainingSec(next)
-                      }}
-                    >
-                      +10 秒
-                    </button>
-                  </div>
+                  {isSimpleMode ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+                      <button
+                        id="studio-timer-toggle-btn"
+                        type="button"
+                        className={`btn beginner-big-cta ${
+                          isRunning ? 'btn-brass' : 'btn-primary'
+                        }`}
+                        onClick={() => {
+                          if (remainingSec === 0) {
+                            goToStep(stepIndex + 1, autoAdvance)
+                          } else {
+                            toggleOrRestartTimer()
+                          }
+                        }}
+                      >
+                        {isRunning
+                          ? '⏸ 暂停倒计时'
+                          : remainingSec === 0
+                            ? stepIndex === coffee.steps.length - 1
+                              ? '✓ 完成了 · 迎接出杯 →'
+                              : '✓ 这一步已完成 · 进入下一步 →'
+                            : `▶ 开始倒计时（${currentStep.durationSec} 秒）`}
+                      </button>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => {
+                            setIsRunning(false)
+                            remainingRef.current = currentStep.durationSec
+                            setRemainingSec(currentStep.durationSec)
+                          }}
+                        >
+                          ↺ 重新计时
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => {
+                            const next = remainingRef.current + 10
+                            remainingRef.current = next
+                            setRemainingSec(next)
+                          }}
+                        >
+                          +10 秒多泡会儿
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="timer-btn-row">
+                      <button
+                        id="studio-timer-toggle-btn"
+                        type="button"
+                        className={`btn btn-sm ${isRunning ? 'btn-brass' : 'btn-primary'}`}
+                        onClick={toggleOrRestartTimer}
+                      >
+                        {isRunning ? '暂停计时' : remainingSec === 0 ? '重新计时' : '开始计时'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => {
+                          setIsRunning(false)
+                          remainingRef.current = currentStep.durationSec
+                          setRemainingSec(currentStep.durationSec)
+                        }}
+                      >
+                        重置
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          const next = Math.max(1, remainingRef.current - 10)
+                          remainingRef.current = next
+                          setRemainingSec(next)
+                        }}
+                      >
+                        -10 秒
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          const next = remainingRef.current + 10
+                          remainingRef.current = next
+                          setRemainingSec(next)
+                        }}
+                      >
+                        +10 秒
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
               <div className="timer-panel" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
                 <div>
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>准备阶段 · 备料确认清单</div>
+                  <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                    {isSimpleMode ? '开冲前 3 件小事（点一点打勾）' : '准备阶段 · 备料确认清单'}
+                  </div>
                   <div style={{ fontSize: '0.84rem', color: 'var(--espresso-600)' }}>
-                    可逐项勾选确认准备就绪，随后点击下方“下一步操作”进入实时计时：
+                    {isSimpleMode
+                      ? '不用追求 100% 精确，准备好就点下方按钮开始倒计时：'
+                      : '可逐项勾选确认准备就绪，随后点击下方“下一步操作”进入实时计时：'}
                   </div>
                 </div>
                 <div className="prep-checklist">
-                  {[
-                    { id: 'dose', label: `称取 ${scaled.doseGrams}g 粉` },
-                    { id: 'preheat', label: '温热杯具与器具' },
-                    {
-                      id: 'water',
-                      label:
-                        scaled.waterTempC <= 15
-                          ? '备好冰水/冰块'
-                          : `水温备至 ${scaled.waterTempC}°C`,
-                    },
-                  ].map((item) => {
+                  {(isSimpleMode
+                    ? [
+                        { id: 'dose', label: `舀好 ${beginnerSummary.spoonText}` },
+                        { id: 'preheat', label: '备好杯具与滤纸/器具' },
+                        { id: 'water', label: beginnerSummary.tempText },
+                      ]
+                    : [
+                        { id: 'dose', label: `称取 ${scaled.doseGrams}g 粉` },
+                        { id: 'preheat', label: '温热杯具与器具' },
+                        {
+                          id: 'water',
+                          label:
+                            scaled.waterTempC <= 15
+                              ? '备好冰水/冰块'
+                              : `水温备至 ${scaled.waterTempC}°C`,
+                        },
+                      ]
+                  ).map((item) => {
                     const checked = prepChecks.includes(item.id)
                     return (
                       <button
@@ -1108,6 +1315,17 @@ export function BrewStudio({
                     )
                   })}
                 </div>
+                {isSimpleMode && (
+                  <button
+                    id="studio-next-step-btn"
+                    type="button"
+                    className="btn btn-primary beginner-big-cta"
+                    style={{ marginTop: 6 }}
+                    onClick={() => goToStep(stepIndex + 1, autoAdvance)}
+                  >
+                    准备好了 · 开始计时冲煮 →
+                  </button>
+                )}
               </div>
             )}
 
@@ -1125,78 +1343,140 @@ export function BrewStudio({
               </div>
             )}
 
-            <div className="barista-tip-box">
-              <strong>咖啡师防翻车秘诀：</strong>
-              {currentStep.baristaTip}
-            </div>
+            {!isSimpleMode && (
+              <div className="barista-tip-box">
+                <strong>咖啡师防翻车秘诀：</strong>
+                {currentStep.baristaTip}
+              </div>
+            )}
 
-            {/* Step Outline */}
-            <div className="steps-outline-list" aria-label="全部步骤总览">
-              {coffee.steps.map((s, idx) => (
+            {isSimpleMode && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
                 <button
-                  key={s.id}
+                  id="studio-toggle-outline-btn"
                   type="button"
-                  className={`step-outline-item ${
-                    idx === stepIndex ? 'current' : idx < stepIndex ? 'done' : ''
-                  }`}
-                  onClick={() => goToStep(idx, false)}
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setShowStepsOutline((v) => !v)}
                 >
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  {showStepsOutline
+                    ? '📋 收起全部步骤 ↑'
+                    : `📋 查看全部 ${coffee.steps.length} 步流程 ↓`}
+                </button>
+                <button
+                  id="studio-beginner-sos-btn"
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setShowBeginnerSos((v) => !v)}
+                >
+                  {showBeginnerSos ? '收起新手急救 ↑' : '❓ 怕翻车 / 口味不对？新手急救'}
+                </button>
+              </div>
+            )}
+
+            {isSimpleMode && showBeginnerSos && (
+              <div className="beginner-sos-panel" role="region" aria-label="新手口味急救指南">
+                <div>
+                  <strong>🍋 喝起来偏酸 / 发涩？</strong>
+                  下次倒水慢一点，或把豆子磨细一格、水刚烧开晾 20 秒就冲。
+                </div>
+                <div>
+                  <strong>☕ 喝起来太苦 / 发焦？</strong>
+                  下次水烧开后多晾 30 秒降温，或者少放半勺咖啡粉、缩短浸泡时间。
+                </div>
+                <div>
+                  <strong>💧 喝起来太淡像白水？</strong>
+                  下次多加半勺咖啡粉，或者少倒一点水（约少倒 1/5 杯）。
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingTop: 4 }}>
+                  <span style={{ color: 'var(--espresso-600)', fontSize: '0.78rem' }}>
+                    本步进阶秘诀：{currentStep.baristaTip}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => handleChangeGuideMode('pro')}
+                  >
+                    切换 ⚙ 专业参数微调
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Step Outline (always shown in Pro Mode; collapsible in Simple Mode) */}
+            {(!isSimpleMode || showStepsOutline) && (
+              <div className="steps-outline-list" aria-label="全部步骤总览">
+                {coffee.steps.map((s, idx) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`step-outline-item ${
+                      idx === stepIndex ? 'current' : idx < stepIndex ? 'done' : ''
+                    }`}
+                    onClick={() => goToStep(idx, false)}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span
+                        className="mono"
+                        style={{ fontSize: '0.78rem', color: 'var(--brass-700)' }}
+                      >
+                        {idx < stepIndex ? '✓' : String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '0.9rem',
+                          fontWeight: idx === stepIndex ? 600 : 400,
+                        }}
+                      >
+                        {s.title}
+                      </span>
+                    </span>
                     <span
                       className="mono"
-                      style={{ fontSize: '0.78rem', color: 'var(--brass-700)' }}
+                      style={{ fontSize: '0.78rem', color: 'var(--espresso-600)' }}
                     >
-                      {idx < stepIndex ? '✓' : String(idx + 1).padStart(2, '0')}
+                      {s.durationSec > 0 ? `${s.durationSec}s` : '准备'}
                     </span>
-                    <span
-                      style={{
-                        fontSize: '0.9rem',
-                        fontWeight: idx === stepIndex ? 600 : 400,
-                      }}
-                    >
-                      {s.title}
-                    </span>
-                  </span>
-                  <span
-                    className="mono"
-                    style={{ fontSize: '0.78rem', color: 'var(--espresso-600)' }}
-                  >
-                    {s.durationSec > 0 ? `${s.durationSec}s` : '准备'}
-                  </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {(!isSimpleMode || currentStep.durationSec > 0 || stepIndex > 0) && (
+              <div className="studio-nav-footer">
+                <button
+                  id="studio-prev-step-btn"
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={stepIndex === 0}
+                  style={{ opacity: stepIndex === 0 ? 0.45 : 1 }}
+                  onClick={() => goToStep(stepIndex - 1, false)}
+                >
+                  ← 上一步
                 </button>
-              ))}
-            </div>
 
-            <div className="studio-nav-footer">
-              <button
-                id="studio-prev-step-btn"
-                type="button"
-                className="btn btn-outline"
-                disabled={stepIndex === 0}
-                style={{ opacity: stepIndex === 0 ? 0.45 : 1 }}
-                onClick={() => goToStep(stepIndex - 1, false)}
-              >
-                ← 上一步
-              </button>
-
-              <button
-                id="studio-next-step-btn"
-                type="button"
-                className="btn btn-primary btn-lg"
-                onClick={() =>
-                  goToStep(
-                    stepIndex + 1,
-                    stepIndex === 0 && autoAdvance
-                  )
-                }
-              >
-                {stepIndex === coffee.steps.length - 1
-                  ? '完成冲煮 · 迎接出杯 →'
-                  : stepIndex === 0 && autoAdvance
-                    ? '开始冲煮并启动计时 →'
-                    : '下一步操作 →'}
-              </button>
-            </div>
+                {!(isSimpleMode && currentStep.durationSec === 0) && (
+                  <button
+                    id="studio-next-step-btn"
+                    type="button"
+                    className={`btn ${isSimpleMode ? 'btn-outline' : 'btn-primary btn-lg'}`}
+                    onClick={() =>
+                      goToStep(
+                        stepIndex + 1,
+                        stepIndex === 0 && autoAdvance
+                      )
+                    }
+                  >
+                    {stepIndex === coffee.steps.length - 1
+                      ? '完成冲煮 · 迎接出杯 →'
+                      : isSimpleMode
+                        ? '直接跳到下一步 →'
+                        : stepIndex === 0 && autoAdvance
+                          ? '开始冲煮并启动计时 →'
+                          : '下一步操作 →'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </section>
       )}
