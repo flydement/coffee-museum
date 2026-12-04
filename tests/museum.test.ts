@@ -15,7 +15,7 @@ import {
 } from '../src/data/coffees.ts'
 import { EXHIBIT_EXTRAS, getDailyFeaturedIndex } from '../src/data/exhibitExtras.ts'
 import type { SavedBrewRecord } from '../src/types/coffee.ts'
-import { sanitizeImportedRecord } from '../src/utils/archive.ts'
+import { formatArchiveCsv, sanitizeImportedRecord } from '../src/utils/archive.ts'
 import {
   buildBeginnerRecipeSummary,
   buildBeginnerStepCue,
@@ -678,7 +678,37 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
       }
     }
   })
+
+  it('exports RFC-4180 UTF-8 BOM CSV for archive records and searches by difficulty & temperature', () => {
+    const sample = sanitizeImportedRecord(
+      {
+        recordId: 'csv-1',
+        catalogNumber: '#2026-001',
+        coffeeId: 'yunnan-puer-wildflower-honey',
+        rating: 5,
+        tastingNote: '花香浓郁, "野蜜甜感"\n顺口回甘',
+      },
+      COFFEE_EXHIBITS
+    )!
+    const csv = formatArchiveCsv([sample])
+    assert.ok(csv.startsWith('\uFEFF馆藏编号,展品号,咖啡名称'))
+    assert.ok(csv.includes('"#2026-001"') || csv.includes('#2026-001'))
+    assert.ok(csv.includes('"花香浓郁, ""野蜜甜感""\n顺口回甘"'))
+
+    // Difficulty & temperature search in QuickFinder
+    const beginnerHits = searchMuseumCatalog('新手', COFFEE_EXHIBITS, 20)
+    assert.ok(beginnerHits.totalExhibits >= 30)
+    assert.ok(beginnerHits.exhibits.some((c) => c.recipe.difficulty === '新手友好'))
+
+    const zeroFailHits = searchMuseumCatalog('零失败', COFFEE_EXHIBITS, 12)
+    assert.ok(zeroFailHits.exhibits.length >= 1)
+
+    const coldPhinHits = searchMuseumCatalog('冷饮 越南壶', COFFEE_EXHIBITS, 12)
+    assert.ok(coldPhinHits.exhibits.length >= 1)
+    assert.ok(coldPhinHits.exhibits.every((c) => c.method === 'phin'))
+  })
 })
+
 
 
 

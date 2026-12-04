@@ -19,6 +19,7 @@ import {
 } from '../utils/exportCard'
 import {
   copyTextToClipboard,
+  findSimilarExhibits,
   formatRecipeShareText,
   formatSeconds,
   playGentleChime,
@@ -30,7 +31,15 @@ import {
 import { buildShareUrl } from '../utils/router'
 import { BrewAnimation } from './BrewAnimation'
 import { FlavorRadar } from './FlavorRadar'
-import { SearchIcon, SoundIcon } from './Icons'
+import { CupEmblem, SearchIcon, SoundIcon } from './Icons'
+
+export interface LiveBrewStatus {
+  isRunning: boolean
+  isComplete: boolean
+  stepIndex: number
+  totalSteps: number
+  remainingSec: number
+}
 
 const BREW_MODE_STORAGE_KEY = 'atelier_coffee_museum_brew_mode_v1'
 
@@ -67,6 +76,7 @@ interface BrewStudioProps {
   onBrewRestart: () => void
   onGoArchive: () => void
   onOpenQuickFinder?: () => void
+  onLiveStatusChange?: (status: LiveBrewStatus) => void
   existingCount: number
 }
 
@@ -85,11 +95,13 @@ export function BrewStudio({
   onBrewRestart,
   onGoArchive,
   onOpenQuickFinder,
+  onLiveStatusChange,
   existingCount,
 }: BrewStudioProps) {
   const [guideMode, setGuideMode] = useState<BrewGuideMode>(() => loadBrewGuideMode())
   const [showStepsOutline, setShowStepsOutline] = useState(false)
   const [showBeginnerSos, setShowBeginnerSos] = useState(false)
+  const [prepExpanded, setPrepExpanded] = useState(false)
   const [stepIndex, setStepIndex] = useState(0)
   const [remainingSec, setRemainingSec] = useState(coffee.steps[0]?.durationSec ?? 0)
   const [isRunning, setIsRunning] = useState(false)
@@ -98,6 +110,33 @@ export function BrewStudio({
   const [isComplete, setIsComplete] = useState(false)
   const [prepChecks, setPrepChecks] = useState<string[]>([])
   const [copiedRecipe, setCopiedRecipe] = useState(false)
+
+  const similarNextExhibits = useMemo(
+    () => findSimilarExhibits(coffee, COFFEE_EXHIBITS, 3),
+    [coffee]
+  )
+
+  useEffect(() => {
+    onLiveStatusChange?.({
+      isRunning,
+      isComplete,
+      stepIndex,
+      totalSteps: coffee.steps.length,
+      remainingSec,
+    })
+  }, [coffee.steps.length, isComplete, isRunning, onLiveStatusChange, remainingSec, stepIndex])
+
+  useEffect(() => {
+    return () => {
+      onLiveStatusChange?.({
+        isRunning: false,
+        isComplete: false,
+        stepIndex: 0,
+        totalSteps: coffee.steps.length,
+        remainingSec: 0,
+      })
+    }
+  }, [coffee.steps.length, onLiveStatusChange])
   const [copiedLink, setCopiedLink] = useState(false)
 
   // Completion tasting ceremony state
@@ -903,6 +942,38 @@ export function BrewStudio({
                 </div>
               </div>
             )}
+
+            {/* Next Cup Discovery: 3 Similar Flavor Exhibits */}
+            {similarNextExhibits.length > 0 && (
+              <div className="completion-next-box" aria-label="下一杯相近风味推荐">
+                <div className="completion-next-head">
+                  <span>✦ 喜欢这一杯的风味？下次试试这 3 款同系馆藏</span>
+                </div>
+                <div className="completion-next-list">
+                  {similarNextExhibits.map(({ coffee: nextCup, similarity }) => (
+                    <button
+                      key={nextCup.id}
+                      type="button"
+                      className="completion-next-item"
+                      onClick={() => onChangeCoffee(nextCup)}
+                    >
+                      <CupEmblem
+                        method={nextCup.method}
+                        liquid={nextCup.palette.liquid}
+                        crema={nextCup.palette.crema}
+                      />
+                      <span className="completion-next-meta">
+                        <strong>{nextCup.name}</strong>
+                        <small>
+                          {nextCup.methodLabel} · 风味契合 {similarity}%
+                        </small>
+                      </span>
+                      <span className="mono completion-next-go">去冲 →</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </section>
       ) : (
@@ -940,53 +1011,81 @@ export function BrewStudio({
             </div>
 
             {isSimpleMode ? (
-              <>
-                <div className="beginner-prep-strip" aria-label="家用无秤直观备料参考">
-                  <div className="beginner-prep-tile">
-                    <span className="beginner-prep-k">🥄 咖啡粉用量</span>
-                    <span className="beginner-prep-v">{beginnerSummary.spoonText}</span>
-                    <span className="beginner-prep-sub mono">参考克重 {scaled.doseGrams} g</span>
-                  </div>
-                  <div className="beginner-prep-tile">
-                    <span className="beginner-prep-k">💧 用水参考</span>
-                    <span className="beginner-prep-v">{beginnerSummary.waterText}</span>
-                    <span className="beginner-prep-sub mono">总水量 {scaled.waterMl} ml</span>
-                  </div>
-                  <div className="beginner-prep-tile">
-                    <span className="beginner-prep-k">🔥 水温怎么控</span>
-                    <span className="beginner-prep-v">{beginnerSummary.tempText}</span>
-                    <span className="beginner-prep-sub mono">约 {scaled.waterTempC} °C</span>
-                  </div>
-                  <div className="beginner-prep-tile">
-                    <span className="beginner-prep-k">🧂 磨豆粗细</span>
-                    <span className="beginner-prep-v">{beginnerSummary.grindText}</span>
-                    <span className="beginner-prep-sub">{coffee.recipe.grindDesc}</span>
-                  </div>
-                  {beginnerSummary.milkText && (
-                    <div className="beginner-prep-tile">
-                      <span className="beginner-prep-k">🥛 奶液 / 辅料</span>
-                      <span className="beginner-prep-v">{beginnerSummary.milkText}</span>
-                      {scaled.milkMl ? (
-                        <span className="beginner-prep-sub mono">约 {scaled.milkMl} ml</span>
-                      ) : null}
+              stepIndex > 0 && !prepExpanded ? (
+                <button
+                  id="studio-prep-compact-btn"
+                  type="button"
+                  className="beginner-prep-compact-bar"
+                  onClick={() => setPrepExpanded(true)}
+                  aria-expanded={false}
+                >
+                  <span className="beginner-prep-compact-text">
+                    📋 <strong>备料速查：</strong>
+                    {beginnerSummary.spoonText} · {beginnerSummary.waterText} · 约 {scaled.waterTempC}°C
+                  </span>
+                  <span className="beginner-prep-compact-toggle">展开 ▾</span>
+                </button>
+              ) : (
+                <>
+                  {stepIndex > 0 && (
+                    <div style={{ width: '100%', display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        style={{ padding: '2px 8px', fontSize: '0.74rem' }}
+                        onClick={() => setPrepExpanded(false)}
+                      >
+                        收起备料卡 ▴
+                      </button>
                     </div>
                   )}
-                  {beginnerSummary.iceText && (
+                  <div className="beginner-prep-strip" aria-label="家用无秤直观备料参考">
                     <div className="beginner-prep-tile">
-                      <span className="beginner-prep-k">🧊 冰块准备</span>
-                      <span className="beginner-prep-v">{beginnerSummary.iceText}</span>
-                      {scaled.iceGrams ? (
-                        <span className="beginner-prep-sub mono">约 {scaled.iceGrams} g</span>
-                      ) : null}
+                      <span className="beginner-prep-k">🥄 咖啡粉用量</span>
+                      <span className="beginner-prep-v">{beginnerSummary.spoonText}</span>
+                      <span className="beginner-prep-sub mono">参考克重 {scaled.doseGrams} g</span>
                     </div>
-                  )}
-                </div>
+                    <div className="beginner-prep-tile">
+                      <span className="beginner-prep-k">💧 用水参考</span>
+                      <span className="beginner-prep-v">{beginnerSummary.waterText}</span>
+                      <span className="beginner-prep-sub mono">总水量 {scaled.waterMl} ml</span>
+                    </div>
+                    <div className="beginner-prep-tile">
+                      <span className="beginner-prep-k">🔥 水温怎么控</span>
+                      <span className="beginner-prep-v">{beginnerSummary.tempText}</span>
+                      <span className="beginner-prep-sub mono">约 {scaled.waterTempC} °C</span>
+                    </div>
+                    <div className="beginner-prep-tile">
+                      <span className="beginner-prep-k">🧂 磨豆粗细</span>
+                      <span className="beginner-prep-v">{beginnerSummary.grindText}</span>
+                      <span className="beginner-prep-sub">{coffee.recipe.grindDesc}</span>
+                    </div>
+                    {beginnerSummary.milkText && (
+                      <div className="beginner-prep-tile">
+                        <span className="beginner-prep-k">🥛 奶液 / 辅料</span>
+                        <span className="beginner-prep-v">{beginnerSummary.milkText}</span>
+                        {scaled.milkMl ? (
+                          <span className="beginner-prep-sub mono">约 {scaled.milkMl} ml</span>
+                        ) : null}
+                      </div>
+                    )}
+                    {beginnerSummary.iceText && (
+                      <div className="beginner-prep-tile">
+                        <span className="beginner-prep-k">🧊 冰块准备</span>
+                        <span className="beginner-prep-v">{beginnerSummary.iceText}</span>
+                        {scaled.iceGrams ? (
+                          <span className="beginner-prep-sub mono">约 {scaled.iceGrams} g</span>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
 
-                <div className="beginner-zero-scale-tip" role="note">
-                  <strong>💡 没电子秤也能冲好：</strong>
-                  {beginnerSummary.zeroScaleTip}
-                </div>
-              </>
+                  <div className="beginner-zero-scale-tip" role="note">
+                    <strong>💡 没电子秤也能冲好：</strong>
+                    {beginnerSummary.zeroScaleTip}
+                  </div>
+                </>
+              )
             ) : (
               <>
                 <div className="scale-readout-bar four-col" aria-label="实时电子秤与水温参数">

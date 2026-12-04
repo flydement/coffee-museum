@@ -8,7 +8,7 @@ import type {
   SavedBrewRecord,
   TasteCustomizePreset,
 } from '../types/coffee'
-import { sanitizeImportedRecord } from '../utils/archive'
+import { formatArchiveCsv, sanitizeImportedRecord } from '../utils/archive'
 import {
   downloadTastingPostcard,
   POSTCARD_THEME_OPTIONS,
@@ -194,6 +194,20 @@ export function TastingArchive({
     setBackupNotice('已导出馆藏备份 JSON 文件')
   }
 
+  const handleExportCsv = () => {
+    const csv = formatArchiveCsv(records)
+    const blob = new Blob([csv], {
+      type: 'text/csv;charset=utf-8',
+    })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `拾光咖啡博物馆-品鉴记录-${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+    setBackupNotice('已导出品鉴记录 CSV 表格（可直接用 Excel / Numbers / Notion 打开）')
+  }
+
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -247,6 +261,14 @@ export function TastingArchive({
                 onClick={handleCopyYearbook}
               >
                 复制馆藏战报
+              </button>
+              <button
+                id="archive-export-csv-btn"
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={handleExportCsv}
+              >
+                导出表格 CSV
               </button>
               <button
                 type="button"
@@ -531,15 +553,35 @@ export function TastingArchive({
             你的私人咖啡馆藏还没有第一件作品
           </h3>
           <p className="section-lead" style={{ margin: '0 auto 20px' }}>
-            去风味策展台选一种你今天想喝的口味，跟着冲煮工坊完成操作，就能点亮你的第一张馆藏卡片。
+            去风味策展台选一种你今天想喝的口味，或直接点下方「新手零失败」代表作开启第 1 次冲煮打卡：
           </p>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+            {[
+              { id: 'colombia-pink-bourbon-clever', label: '🌱 聪明杯零翻车' },
+              { id: 'yunnan-puer-wildflower-honey', label: '🍯 云南百花蜜手冲' },
+              { id: 'costa-rica-french-press', label: '☕ 法压壶懒人泡' },
+            ].map((starter) => {
+              const target = COFFEE_EXHIBITS.find((c) => c.id === starter.id)
+              if (!target) return null
+              return (
+                <button
+                  key={starter.id}
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => onRebrew(target, 1, 'standard')}
+                >
+                  {starter.label} →
+                </button>
+              )
+            })}
+          </div>
           <button
             id="archive-empty-cta"
             type="button"
             className="btn btn-primary btn-lg"
             onClick={onGoCurator}
           >
-            去挑选第一杯咖啡
+            去风味策展台自由挑豆
           </button>
         </div>
       ) : filteredRecords.length === 0 ? (

@@ -12,6 +12,10 @@ import {
 import { COFFEE_EXHIBITS } from '../data/coffees'
 import type { AtlasSection, CoffeeExhibit } from '../types/coffee'
 import {
+  formatHouseholdDose,
+  formatHouseholdVolume,
+} from '../utils/beginnerGuide'
+import {
   BEAN_CAFFEINE_OPTIONS,
   BREW_CALC_PRESETS,
   CALC_STYLE_PRACTICE_IDS,
@@ -1142,6 +1146,29 @@ export function CoffeeAtlas({
                   <span className="spec-kpi-value">{calcResult.dailyPct}%</span>
                 </div>
               </div>
+            </div>
+
+            {/* Zero-Scale Household Reference Strip for Calculator */}
+            <div className="specimen-household-strip" style={{ marginTop: 14, marginBottom: 0 }}>
+              <strong>🏠 家用无秤直观参考：</strong>
+              <span>🥄 {formatHouseholdDose(calcResult.clampedDose)}</span>
+              {' · '}
+              {calcStyle === 'milk-coffee' ? (
+                <span>🥛 鲜奶 {formatHouseholdVolume(calcResult.clampedSecond)}</span>
+              ) : calcStyle === 'iced-pourover' ? (
+                <span>
+                  💧 热水 {formatHouseholdVolume(Math.round(calcResult.clampedDose * calcResult.clampedSecond * 0.6))} + 🧊 约{' '}
+                  {Math.max(3, Math.round((calcResult.clampedDose * calcResult.clampedSecond * 0.4) / 20))} 颗冰块
+                </span>
+              ) : calcStyle === 'espresso' ? (
+                <span>
+                  ☕ 出液 {formatHouseholdVolume(Math.round(calcResult.clampedDose * calcResult.clampedSecond))}
+                </span>
+              ) : (
+                <span>
+                  💧 用水 {formatHouseholdVolume(Math.round(calcResult.clampedDose * calcResult.clampedSecond))}
+                </span>
+              )}
             </div>
 
             {/* Calculator-to-Studio Practice Bridge & One-Click Copy */}

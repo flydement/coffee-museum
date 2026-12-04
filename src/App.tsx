@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { LiveBrewStatus } from './components/BrewStudio'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { FlavorCurator } from './components/FlavorCurator'
 import { Header } from './components/Header'
@@ -14,7 +15,7 @@ import type {
   SavedBrewRecord,
   TasteCustomizePreset,
 } from './types/coffee'
-import { setCafeAmbience, setSoundMuted } from './utils/platform'
+import { formatSeconds, setCafeAmbience, setSoundMuted } from './utils/platform'
 import { buildMuseumHash, parseMuseumHash } from './utils/router'
 import { APP_VERSION } from './utils/version'
 
@@ -138,10 +139,46 @@ export default function App() {
   const [hasActiveBrew, setHasActiveBrew] = useState<boolean>(
     Boolean(initialRoute.brewCoffeeId)
   )
+  const [liveBrewStatus, setLiveBrewStatus] = useState<LiveBrewStatus>({
+    isRunning: false,
+    isComplete: false,
+    stepIndex: 0,
+    totalSteps: activeBrewCoffee.steps.length,
+    remainingSec: 0,
+  })
 
   const [archive, setArchive] = useState<SavedBrewRecord[]>(() => loadArchive())
   const [wishlist, setWishlist] = useState<string[]>(() => loadWishlist())
   const [bestQuizScore, setBestQuizScore] = useState<number>(() => loadQuizBest())
+
+  // Keep browser tab & PWA title bar informative (including live brew countdown when running)
+  useEffect(() => {
+    const brand = '拾光咖啡博物馆'
+    if (liveBrewStatus.isRunning && liveBrewStatus.remainingSec > 0) {
+      const shortName = activeBrewCoffee.name.split('·')[0].trim()
+      document.title = `⏱ ${formatSeconds(liveBrewStatus.remainingSec)} · ${shortName} | ${brand}`
+      return
+    }
+    if (activeView === 'studio') {
+      document.title = `${activeBrewCoffee.name.split('·')[0].trim()} · 冲煮工坊 | ${brand}`
+    } else if (activeView === 'gallery') {
+      document.title = inspectedCoffee
+        ? `${inspectedCoffee.name.split('·')[0].trim()} · 馆藏档案 | ${brand}`
+        : `世界咖啡馆藏展厅 | ${brand}`
+    } else if (activeView === 'atlas') {
+      document.title = `风味博物图鉴 | ${brand}`
+    } else if (activeView === 'archive') {
+      document.title = `我的个人馆藏 | ${brand}`
+    } else {
+      document.title = `${brand} · Atelier Café Museum`
+    }
+  }, [
+    activeBrewCoffee.name,
+    activeView,
+    inspectedCoffee,
+    liveBrewStatus.isRunning,
+    liveBrewStatus.remainingSec,
+  ])
 
   useEffect(() => {
     try {
@@ -458,6 +495,7 @@ export default function App() {
                   onBrewRestart={() => setHasActiveBrew(true)}
                   onGoArchive={() => handleNavigate('archive')}
                   onOpenQuickFinder={() => setQuickFinderOpen(true)}
+                  onLiveStatusChange={setLiveBrewStatus}
                   existingCount={archive.length}
                 />
               </div>
@@ -492,6 +530,29 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       </main>
+
+      {studioMounted &&
+        activeView !== 'studio' &&
+        liveBrewStatus.isRunning &&
+        !liveBrewStatus.isComplete && (
+          <button
+            id="floating-brew-resume-pill"
+            type="button"
+            className="floating-brew-resume-pill"
+            onClick={() => handleNavigate('studio')}
+            aria-label="返回正在计时的冲煮工坊"
+          >
+            <span className="floating-brew-dot" aria-hidden="true" />
+            <span className="floating-brew-name">
+              {activeBrewCoffee.name.split('·')[0].trim()}
+            </span>
+            <span className="mono">
+              第 {liveBrewStatus.stepIndex + 1}/{liveBrewStatus.totalSteps} 步 ·{' '}
+              {formatSeconds(liveBrewStatus.remainingSec)}
+            </span>
+            <span>返回冲煮 →</span>
+          </button>
+        )}
 
       <QuickFinder
         open={quickFinderOpen}

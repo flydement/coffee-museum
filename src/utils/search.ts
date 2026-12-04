@@ -184,6 +184,11 @@ const SEARCH_SYNONYMS: Record<string, string[]> = {
   酸奶: ['yogurt', '河内'],
   古巴: ['cubano', '焦糖油脂'],
   热沙: ['sand', '土耳其'],
+  新手: ['新手友好', '零翻车', '聪明杯'],
+  零失败: ['新手友好', '零翻车', '聪明杯'],
+  入门: ['新手友好'],
+  简单: ['新手友好', '零翻车'],
+  冰饮: ['冷饮', '冰'],
 }
 
 function expandTokenAliases(token: string): string[] {
@@ -218,9 +223,11 @@ export function searchMuseumCatalog(
       const category = coffee.category.toLowerCase()
       const roast = coffee.roast.toLowerCase()
       const process = coffee.process.toLowerCase()
+      const difficulty = coffee.recipe.difficulty.toLowerCase()
+      const temperature = coffee.temperature.toLowerCase()
       const notes = coffee.flavorNotes.join(' ').toLowerCase()
       const subtitle = coffee.subtitle.toLowerCase()
-      const haystack = `${name} ${en} ${no} ${origin} ${method} ${category} ${roast} ${process} ${notes} ${subtitle}`
+      const haystack = `${name} ${en} ${no} ${origin} ${method} ${category} ${roast} ${process} ${difficulty} ${temperature} ${notes} ${subtitle}`
 
       if (
         !tokens.every((t) =>
@@ -251,6 +258,11 @@ export function searchMuseumCatalog(
 
         if (process.includes(token) || roast.includes(token)) score += 16
         else if (aliases.some((term) => process.includes(term) || roast.includes(term))) score += 10
+
+        if (difficulty.includes(token) || temperature.includes(token)) score += 18
+        else if (aliases.some((term) => difficulty.includes(term) || temperature.includes(term))) {
+          score += 12
+        }
       }
       return { coffee, score }
     })

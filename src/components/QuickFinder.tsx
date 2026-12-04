@@ -19,6 +19,7 @@ type FlatRow =
   | { kind: 'shortcut'; item: MuseumShortcutItem }
 
 const QUICK_DISCOVERY_TAGS = [
+  '新手友好',
   '雪莉桶',
   '云南百花蜜',
   '越南壶',
@@ -29,6 +30,21 @@ const QUICK_DISCOVERY_TAGS = [
   '咖啡冻',
 ]
 
+const RECENT_SEARCH_STORAGE_KEY = 'atelier_coffee_museum_recent_search_v1'
+
+function loadRecentSearches(): string[] {
+  try {
+    const raw = window.localStorage.getItem(RECENT_SEARCH_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, 6)
+      : []
+  } catch {
+    return []
+  }
+}
+
 export function QuickFinder({
   open,
   onClose,
@@ -38,7 +54,31 @@ export function QuickFinder({
 }: QuickFinderProps) {
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches())
   const inputRef = useRef<HTMLInputElement | null>(null)
+
+  const recordRecentQuery = (rawQuery: string) => {
+    const clean = rawQuery.trim()
+    if (!clean) return
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((q) => q !== clean)].slice(0, 6)
+      try {
+        window.localStorage.setItem(RECENT_SEARCH_STORAGE_KEY, JSON.stringify(next))
+      } catch {
+        // Ignore storage errors
+      }
+      return next
+    })
+  }
+
+  const clearRecentSearches = () => {
+    setRecentSearches([])
+    try {
+      window.localStorage.removeItem(RECENT_SEARCH_STORAGE_KEY)
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   const results = useMemo(
     () => searchMuseumCatalog(query, COFFEE_EXHIBITS, 12),
@@ -80,6 +120,7 @@ export function QuickFinder({
 
   const executeRow = (row: FlatRow) => {
     playGentleChime('tick')
+    recordRecentQuery(query)
     handleClose()
     if (row.kind === 'exhibit') {
       onInspectCoffee(row.coffee)
@@ -112,6 +153,7 @@ export function QuickFinder({
         const target = flatRows[safeActiveIndex]
         if (target) {
           playGentleChime('tick')
+          recordRecentQuery(query)
           setQuery('')
           setActiveIndex(0)
           onClose()
@@ -125,7 +167,7 @@ export function QuickFinder({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [flatRows, onClose, onInspectCoffee, onNavigateView, open, safeActiveIndex])
+  }, [flatRows, onClose, onInspectCoffee, onNavigateView, open, query, safeActiveIndex])
 
   if (!open) return null
 
@@ -147,7 +189,7 @@ export function QuickFinder({
             id="quick-finder-input"
             type="search"
             className="quick-finder-input"
-            placeholder="搜索 150 款咖啡展品、器具或产区（如 雪莉桶 / 阿里山 / 越南壶 / 黑芝麻 / 氮气冷萃）…"
+            placeholder="搜索 150 款咖啡展品、器具或产区（如 新手友好 / 雪莉桶 / 云南百花蜜 / 越南壶）…"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -163,6 +205,36 @@ export function QuickFinder({
             ESC
           </button>
         </div>
+
+        {!query.trim() && recentSearches.length > 0 && (
+          <div className="quick-finder-tags" aria-label="最近搜索记录">
+            <span className="quick-finder-tags-label">最近搜索：</span>
+            {recentSearches.map((term) => (
+              <button
+                key={term}
+                type="button"
+                className="mood-pill"
+                style={{ padding: '3px 9px', fontSize: '0.73rem' }}
+                onClick={() => {
+                  playGentleChime('tick')
+                  setQuery(term)
+                  setActiveIndex(0)
+                  inputRef.current?.focus()
+                }}
+              >
+                ↺ {term}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ padding: '2px 7px', fontSize: '0.7rem', marginLeft: 'auto' }}
+              onClick={clearRecentSearches}
+            >
+              清除历史
+            </button>
+          </div>
+        )}
 
         {!query.trim() && (
           <div className="quick-finder-tags" aria-label="热门检索词条">
@@ -237,6 +309,7 @@ export function QuickFinder({
                             style={{ padding: '4px 10px', fontSize: '0.76rem' }}
                             onClick={() => {
                               playGentleChime('tick')
+                              recordRecentQuery(query)
                               handleClose()
                               onInspectCoffee(coffee)
                             }}
@@ -249,6 +322,7 @@ export function QuickFinder({
                             style={{ padding: '4px 10px', fontSize: '0.76rem' }}
                             onClick={() => {
                               playGentleChime('tick')
+                              recordRecentQuery(query)
                               handleClose()
                               onStartBrew(coffee)
                             }}

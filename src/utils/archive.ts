@@ -130,3 +130,53 @@ export function sanitizeImportedRecord(
         : fallbackCoffee.palette,
   }
 }
+
+function escapeCsvCell(value: string | number | undefined): string {
+  const str = value === undefined ? '' : String(value)
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replaceAll('"', '""')}"`
+  }
+  return str
+}
+
+/**
+ * Format saved brew archive records as a UTF-8 BOM CSV string for Excel / Numbers / Notion.
+ */
+export function formatArchiveCsv(records: readonly SavedBrewRecord[]): string {
+  const header = [
+    '馆藏编号',
+    '展品号',
+    '咖啡名称',
+    '英文名称',
+    '萃取器具',
+    '冷热饮型',
+    '份数',
+    '粉量(g)',
+    '水量(ml)',
+    '奶量(ml)',
+    '水温(°C)',
+    '评分(1-5)',
+    '风味标签',
+    '品鉴手记',
+    '冲煮时间',
+  ]
+  const rows = records.map((r) => [
+    r.catalogNumber,
+    r.exhibitNo,
+    r.coffeeName,
+    r.englishName,
+    r.methodLabel,
+    r.temperature ?? '',
+    r.servings,
+    r.doseGrams,
+    r.waterMl,
+    r.milkMl ?? '',
+    r.waterTempC,
+    r.rating,
+    r.flavorNotes.join(' / '),
+    r.tastingNote,
+    r.brewedAt,
+  ])
+  return `\uFEFF${[header, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\r\n')}`
+}
+
