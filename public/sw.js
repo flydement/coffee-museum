@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coffee-museum-v6.5'
+const CACHE_NAME = 'coffee-museum-v6.6'
 const PRECACHE_ASSETS = ['./manifest.webmanifest', './icon.svg']
 
 self.addEventListener('install', (event) => {

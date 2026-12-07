@@ -19,6 +19,7 @@ import {
   copyTextToClipboard,
   findSimilarExhibits,
   formatRecipeShareText,
+  getAdjacentExhibit,
   playGentleChime,
   scaleRecipe,
   TASTE_PRESET_OPTIONS,
@@ -323,7 +324,7 @@ export function MuseumGallery({
               id="gallery-search-input"
               type="search"
               className="search-input"
-              placeholder="搜豆名、产区或器具（如 雪莉桶 / 越南壶 / 法压壶）"
+              placeholder="搜豆名、产区或器具（雪莉桶 / 越南壶）"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -511,9 +512,7 @@ export function MuseumGallery({
               }
             >
               <div className="exhibit-top-row">
-                <span className="exhibit-no" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {coffee.exhibitNo} · {coffee.storyYear}
-                </span>
+                <span className="exhibit-no">{coffee.exhibitNo}</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, whiteSpace: 'nowrap' }}>
                   {isUnlocked ? (
                     <span className="tag tag-sage">已点亮</span>
@@ -548,9 +547,11 @@ export function MuseumGallery({
                     crema={coffee.palette.crema}
                   />
                 </div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <h2 className="exhibit-title">{coffee.name}</h2>
-                  <p className="exhibit-en">{coffee.englishName}</p>
+                  <p className="exhibit-en">
+                    {coffee.englishName} · {coffee.storyYear}
+                  </p>
                 </div>
               </div>
 
@@ -737,6 +738,11 @@ export function MuseumGallery({
           <SpecimenModal
             key={inspectedCoffee.id}
             coffee={inspectedCoffee}
+            browsePool={
+              filtered.some((c) => c.id === inspectedCoffee.id)
+                ? filtered
+                : COFFEE_EXHIBITS
+            }
             wished={wishlistIds.has(inspectedCoffee.id)}
             inCompare={compareIds.includes(inspectedCoffee.id)}
             onToggleWishlist={() => onToggleWishlist(inspectedCoffee.id)}
@@ -916,6 +922,7 @@ function CompareExhibitsModal({
 
 function SpecimenModal({
   coffee,
+  browsePool,
   wished,
   inCompare,
   onToggleWishlist,
@@ -925,6 +932,7 @@ function SpecimenModal({
   onStartBrew,
 }: {
   coffee: CoffeeExhibit
+  browsePool: readonly CoffeeExhibit[]
   wished: boolean
   inCompare: boolean
   onToggleWishlist: () => void
@@ -950,6 +958,12 @@ function SpecimenModal({
     [coffee]
   )
 
+  const currentPoolIdx = useMemo(
+    () => browsePool.findIndex((item) => item.id === coffee.id),
+    [browsePool, coffee.id]
+  )
+  const canStepPool = browsePool.length > 1 && currentPoolIdx >= 0
+
   useEffect(() => {
     document.body.classList.add('modal-open')
     return () => {
@@ -958,6 +972,30 @@ function SpecimenModal({
       if (copyLinkTimerRef.current) window.clearTimeout(copyLinkTimerRef.current)
     }
   }, [])
+
+  useEffect(() => {
+    if (!canStepPool) return
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        const prev = getAdjacentExhibit(browsePool, coffee.id, -1)
+        if (prev.exhibit) onSelectExhibit(prev.exhibit)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        const next = getAdjacentExhibit(browsePool, coffee.id, 1)
+        if (next.exhibit) onSelectExhibit(next.exhibit)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [browsePool, canStepPool, coffee.id, onSelectExhibit])
+
+  const handleStepExhibit = (delta: -1 | 1) => {
+    const target = getAdjacentExhibit(browsePool, coffee.id, delta)
+    if (target.exhibit) onSelectExhibit(target.exhibit)
+  }
 
   const handleCopyRecipe = async () => {
     const ok = await copyTextToClipboard(formatRecipeShareText(coffee, servings, tastePreset))
@@ -1001,6 +1039,32 @@ function SpecimenModal({
         >
           ×
         </button>
+
+        {canStepPool && (
+          <div className="specimen-pager-bar" aria-label="切换上下款馆藏展品">
+            <button
+              id="specimen-prev-btn"
+              type="button"
+              className="specimen-pager-btn"
+              onClick={() => handleStepExhibit(-1)}
+              title="查看上一款馆藏（键盘 ←）"
+            >
+              ← 上一款
+            </button>
+            <span className="specimen-pager-counter mono">
+              馆藏导览 {currentPoolIdx + 1} / {browsePool.length}
+            </span>
+            <button
+              id="specimen-next-btn"
+              type="button"
+              className="specimen-pager-btn"
+              onClick={() => handleStepExhibit(1)}
+              title="查看下一款馆藏（键盘 →）"
+            >
+              下一款 →
+            </button>
+          </div>
+        )}
 
         <p className="eyebrow">
           {coffee.exhibitNo} · {coffee.origin} · {coffee.altitude}

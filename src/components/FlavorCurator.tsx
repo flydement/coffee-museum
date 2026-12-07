@@ -319,7 +319,7 @@ export function FlavorCurator({
               className="btn btn-ghost"
               onClick={onOpenGallery}
             >
-              浏览全部 {COFFEE_EXHIBITS.length} 款馆藏 →
+              全部 {COFFEE_EXHIBITS.length} 款馆藏 →
             </button>
           </div>
           <div className="daily-featured-strip">
@@ -708,7 +708,7 @@ export function FlavorCurator({
                 为你挑选的馆藏风味
               </h2>
               <p className="section-lead">
-                按当前口味偏好实时排序，点击任一展品查看参数配方或直接进入分步冲煮。
+                按当前风味偏好实时排序，点击任一展品查看配方或立即开始分步冲煮。
               </p>
             </div>
             <span className="tag tag-brass mono">

@@ -126,8 +126,13 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
+html:has(body.modal-open) {
+  overflow: hidden;
+}
+
 body.modal-open {
   overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 img {
@@ -1120,7 +1125,7 @@ input[type='range'].museum-range::-webkit-slider-thumb:hover {
   border: 1px solid var(--border-strong);
   background: var(--paper-bg);
   color: var(--espresso-950);
-  min-width: 268px;
+  min-width: 300px;
   font-size: 0.85rem;
   outline: none;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
@@ -1734,7 +1739,7 @@ input[type='range'].museum-range::-webkit-slider-thumb:hover {
 
 .badges-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 32px;
 }
@@ -3947,8 +3952,90 @@ input[type='range'].museum-range::-webkit-slider-thumb:hover {
   box-shadow: 0 0 0 2px var(--paper-surface);
 }
 
+/* v6.6 Specimen Modal Prev/Next Gallery Pager */
+.specimen-pager-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 46px 14px 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--paper-bg);
+  border: 1px solid var(--border-subtle);
+}
 
+.specimen-pager-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--paper-surface);
+  color: var(--espresso-800);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
 
+.specimen-pager-btn:hover {
+  border-color: var(--border-brass);
+  color: var(--brass-700);
+}
 
+.specimen-pager-counter {
+  font-size: 0.74rem;
+  color: var(--espresso-600);
+  white-space: nowrap;
+}
 
+/* v6.6 Studio Header Switcher Row (prevents Simple/Pro mode header jump) */
+.studio-switcher-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
 
+/* v6.6 Kissaten Dark Mode Brew Stage Museum Spotlight Contrast */
+[data-theme='kissaten'] .stage-visual-box {
+  background: radial-gradient(
+    circle at 50% 52%,
+    #f3e7d4 0%,
+    #e5d3b7 58%,
+    #c9b18f 100%
+  );
+  border-color: rgba(216, 162, 96, 0.52);
+  box-shadow: inset 0 0 28px rgba(34, 22, 16, 0.22);
+}
+
+[data-theme='kissaten'] .stage-visual-box .stage-live-badges .tag {
+  background: rgba(34, 22, 16, 0.86);
+  color: #f4ecde;
+  border-color: rgba(216, 162, 96, 0.45);
+}
+
+[data-theme='kissaten'] .stage-visual-box .stage-live-badges .tag-brass {
+  background: #2b1c14;
+  color: #e9bc7d;
+}
+
+@media (max-width: 680px) {
+  .equipment-chip-rail {
+    padding-right: 24px;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  }
+
+  .specimen-pager-bar {
+    margin: 0 38px 12px 0;
+    padding: 5px 8px;
+    gap: 6px;
+  }
+
+  .specimen-pager-btn {
+    padding: 4px 9px;
+    font-size: 0.72rem;
+  }
+}

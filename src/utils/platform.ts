@@ -429,4 +429,26 @@ export function triggerHaptic(kind: 'tick' | 'step' | 'complete'): void {
   }
 }
 
+/**
+ * Return the previous or next exhibit in a given browsing list (with wrap-around),
+ * plus its 0-based index and total count for gallery specimen modal navigation.
+ */
+export function getAdjacentExhibit(
+  list: readonly CoffeeExhibit[],
+  currentId: string,
+  delta: -1 | 1
+): { exhibit: CoffeeExhibit | null; index: number; total: number } {
+  const total = list.length
+  if (total === 0) return { exhibit: null, index: -1, total: 0 }
+  const currentIdx = list.findIndex((item) => item.id === currentId)
+  if (currentIdx < 0) {
+    return { exhibit: list[0], index: 0, total }
+  }
+  if (total === 1) {
+    return { exhibit: list[0], index: 0, total: 1 }
+  }
+  const nextIdx = (currentIdx + delta + total) % total
+  return { exhibit: list[nextIdx], index: nextIdx, total }
+}
+
 

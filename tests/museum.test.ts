@@ -43,6 +43,7 @@ import {
   findSimilarExhibits,
   formatArchiveSummaryText,
   formatRecipeShareText,
+  getAdjacentExhibit,
   formatSeconds,
   isSoundMuted,
   scaleRecipe,
@@ -729,6 +730,30 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
       triggerHaptic('step')
       triggerHaptic('complete')
     })
+  })
+
+  it('steps smoothly through gallery exhibit pools with wrap-around navigation', () => {
+    const sample = COFFEE_EXHIBITS.slice(0, 3)
+    const nextFromFirst = getAdjacentExhibit(sample, sample[0].id, 1)
+    assert.equal(nextFromFirst.exhibit?.id, sample[1].id)
+    assert.equal(nextFromFirst.index, 1)
+    assert.equal(nextFromFirst.total, 3)
+
+    const prevFromFirst = getAdjacentExhibit(sample, sample[0].id, -1)
+    assert.equal(prevFromFirst.exhibit?.id, sample[2].id)
+    assert.equal(prevFromFirst.index, 2)
+
+    const nextFromLast = getAdjacentExhibit(sample, sample[2].id, 1)
+    assert.equal(nextFromLast.exhibit?.id, sample[0].id)
+    assert.equal(nextFromLast.index, 0)
+
+    const missing = getAdjacentExhibit(sample, 'missing-id', 1)
+    assert.equal(missing.exhibit?.id, sample[0].id)
+    assert.equal(missing.index, 0)
+
+    const empty = getAdjacentExhibit([], 'any', 1)
+    assert.equal(empty.exhibit, null)
+    assert.equal(empty.total, 0)
   })
 })
 

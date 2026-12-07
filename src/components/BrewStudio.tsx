@@ -640,10 +640,10 @@ export function BrewStudio({
           <p className="eyebrow" style={{ marginBottom: 4 }}>
             INTERACTIVE BREWING STUDIO · 沉浸式冲煮工坊
           </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', maxWidth: '100%' }}>
-            <h1 className="section-heading studio-coffee-title" style={{ margin: 0 }}>
-              {coffee.name}
-            </h1>
+          <h1 className="section-heading studio-coffee-title" style={{ margin: '0 0 8px' }}>
+            {coffee.name}
+          </h1>
+          <div className="studio-switcher-row">
             <select
               id="studio-coffee-select"
               className="studio-coffee-select"
