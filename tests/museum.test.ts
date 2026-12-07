@@ -39,6 +39,7 @@ import {
 import { isColdBrewRecord } from '../src/utils/exportCard.ts'
 import {
   computeCuratorBadges,
+  computeRemainingFromDeadline,
   findSimilarExhibits,
   formatArchiveSummaryText,
   formatRecipeShareText,
@@ -47,6 +48,7 @@ import {
   scaleRecipe,
   scoreExhibitMatch,
   setSoundMuted,
+  triggerHaptic,
 } from '../src/utils/platform.ts'
 import { buildMuseumHash, parseMuseumHash } from '../src/utils/router.ts'
 import { searchMuseumCatalog } from '../src/utils/search.ts'
@@ -707,7 +709,29 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
     assert.ok(coldPhinHits.exhibits.length >= 1)
     assert.ok(coldPhinHits.exhibits.every((c) => c.method === 'phin'))
   })
+
+  it('computes background-safe wall-clock remaining seconds accurately and handles haptics safely', () => {
+    const t0 = 1_700_000_000_000
+    const deadline = t0 + 90_000
+    assert.equal(computeRemainingFromDeadline(deadline, t0), 90)
+    assert.equal(computeRemainingFromDeadline(deadline, t0 + 250), 90)
+    assert.equal(computeRemainingFromDeadline(deadline, t0 + 1_000), 89)
+    // Simulate mobile browser backgrounded for 42.3 seconds
+    assert.equal(computeRemainingFromDeadline(deadline, t0 + 42_300), 48)
+    // Past deadline floors cleanly to 0
+    assert.equal(computeRemainingFromDeadline(deadline, deadline), 0)
+    assert.equal(computeRemainingFromDeadline(deadline, deadline + 15_000), 0)
+    assert.equal(computeRemainingFromDeadline(Number.NaN, t0), 0)
+
+    // Safe no-op in headless/Node environments without navigator.vibrate
+    assert.doesNotThrow(() => {
+      triggerHaptic('tick')
+      triggerHaptic('step')
+      triggerHaptic('complete')
+    })
+  })
 })
+
 
 
 

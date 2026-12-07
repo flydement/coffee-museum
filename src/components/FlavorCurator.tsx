@@ -246,7 +246,7 @@ export function FlavorCurator({
 
   const handleApplyScenario = (scenarioId: string, pref: FlavorPreference) => {
     setActiveScenarioId(scenarioId)
-    onChangePreference({ ...pref, equipment: 'all' })
+    onChangePreference({ ...pref, equipment: preference.equipment ?? 'all' })
     playGentleChime('tick')
   }
 

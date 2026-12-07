@@ -398,3 +398,35 @@ export function formatArchiveSummaryText(
   ].join('\n')
 }
 
+/**
+ * Compute remaining countdown seconds from a wall-clock deadline timestamp.
+ * Resilient to mobile browser background throttling where setInterval drifts or pauses.
+ */
+export function computeRemainingFromDeadline(
+  deadlineMs: number,
+  nowMs: number = Date.now()
+): number {
+  const diffMs = deadlineMs - nowMs
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return 0
+  return Math.ceil(diffMs / 1000)
+}
+
+/**
+ * Trigger a subtle mobile haptic vibration cue when supported by the device.
+ */
+export function triggerHaptic(kind: 'tick' | 'step' | 'complete'): void {
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return
+  try {
+    if (kind === 'tick') {
+      navigator.vibrate(12)
+    } else if (kind === 'step') {
+      navigator.vibrate([28, 40, 28])
+    } else {
+      navigator.vibrate([36, 48, 36, 48, 65])
+    }
+  } catch {
+    // Ignore unsupported vibration errors
+  }
+}
+
+

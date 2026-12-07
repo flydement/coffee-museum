@@ -168,7 +168,12 @@ export function Header({
             className={`mobile-dock-btn ${activeView === item.id ? 'active' : ''}`}
             onClick={() => onNavigate(item.id)}
           >
-            {renderIcon(item.id)}
+            <span className="mobile-dock-icon-wrap">
+              {renderIcon(item.id)}
+              {item.id === 'studio' && hasActiveBrew && activeView !== 'studio' && (
+                <span className="mobile-dock-live-dot" aria-label="冲煮进行中" />
+              )}
+            </span>
             <span>
               {item.shortLabel}
               {item.id === 'archive' && archiveCount > 0 ? ` (${archiveCount})` : ''}

@@ -3928,6 +3928,26 @@ input[type='range'].museum-range::-webkit-slider-thumb:hover {
   }
 }
 
+/* v6.5 Mobile Dock Active-Brew Dot */
+.mobile-dock-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-dock-live-dot {
+  position: absolute;
+  top: -2px;
+  right: -5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4bb877;
+  box-shadow: 0 0 0 2px var(--paper-surface);
+}
+
+
 
 
 

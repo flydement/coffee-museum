@@ -18,6 +18,7 @@ import {
   renderPostcardDataUrl,
 } from '../utils/exportCard'
 import {
+  computeRemainingFromDeadline,
   copyTextToClipboard,
   findSimilarExhibits,
   formatRecipeShareText,
@@ -27,6 +28,7 @@ import {
   speakBrewPrompt,
   stopBrewSpeech,
   TASTE_PRESET_OPTIONS,
+  triggerHaptic,
 } from '../utils/platform'
 import { buildShareUrl } from '../utils/router'
 import { BrewAnimation } from './BrewAnimation'
@@ -76,6 +78,7 @@ interface BrewStudioProps {
   onBrewRestart: () => void
   onGoArchive: () => void
   onOpenQuickFinder?: () => void
+  onOpenTroubleshoot?: () => void
   onLiveStatusChange?: (status: LiveBrewStatus) => void
   existingCount: number
 }
@@ -95,6 +98,7 @@ export function BrewStudio({
   onBrewRestart,
   onGoArchive,
   onOpenQuickFinder,
+  onOpenTroubleshoot,
   onLiveStatusChange,
   existingCount,
 }: BrewStudioProps) {
@@ -167,29 +171,50 @@ export function BrewStudio({
   )
 
   const remainingRef = useRef(remainingSec)
+  const stepDeadlineMsRef = useRef<number | null>(null)
   useEffect(() => {
     remainingRef.current = remainingSec
   }, [remainingSec])
+
+  const nudgeRemainingSec = useCallback((deltaSec: number) => {
+    const next = Math.max(1, remainingRef.current + deltaSec)
+    remainingRef.current = next
+    if (stepDeadlineMsRef.current !== null) {
+      stepDeadlineMsRef.current = Date.now() + next * 1000
+    }
+    setRemainingSec(next)
+  }, [])
+
+  const resetCurrentStepTimer = useCallback(() => {
+    setIsRunning(false)
+    stepDeadlineMsRef.current = null
+    remainingRef.current = currentStep.durationSec
+    setRemainingSec(currentStep.durationSec)
+  }, [currentStep.durationSec])
 
   const goToStep = useCallback(
     (nextIndex: number, autoStart = false) => {
       if (nextIndex < 0) return
       if (nextIndex >= coffee.steps.length) {
         remainingRef.current = 0
+        stepDeadlineMsRef.current = null
         setRemainingSec(0)
         setIsRunning(false)
         setCompletedAt(new Date().toISOString())
         setIsComplete(true)
         onBrewComplete()
+        triggerHaptic('complete')
         if (!soundMuted) playGentleChime('complete')
         return
       }
       const nextStepObj = coffee.steps[nextIndex]
+      const shouldStart = Boolean(autoStart && nextStepObj.durationSec > 0)
       remainingRef.current = nextStepObj.durationSec
+      stepDeadlineMsRef.current = shouldStart ? Date.now() + nextStepObj.durationSec * 1000 : null
       setIsComplete(false)
       setStepIndex(nextIndex)
       setRemainingSec(nextStepObj.durationSec)
-      setIsRunning(Boolean(autoStart && nextStepObj.durationSec > 0))
+      setIsRunning(shouldStart)
     },
     [coffee.steps, onBrewComplete, soundMuted]
   )
@@ -197,6 +222,7 @@ export function BrewStudio({
   const restartBrew = useCallback(() => {
     const firstSec = coffee.steps[0]?.durationSec ?? 0
     remainingRef.current = firstSec
+    stepDeadlineMsRef.current = null
     setStepIndex(0)
     setRemainingSec(firstSec)
     setIsRunning(false)
@@ -212,52 +238,82 @@ export function BrewStudio({
     if (currentStep.durationSec <= 0) return
     if (remainingRef.current <= 0) {
       remainingRef.current = currentStep.durationSec
+      stepDeadlineMsRef.current = Date.now() + currentStep.durationSec * 1000
       setRemainingSec(currentStep.durationSec)
       setIsRunning(true)
     } else {
-      setIsRunning((r) => !r)
+      setIsRunning((prev) => {
+        const nextRunning = !prev
+        stepDeadlineMsRef.current = nextRunning ? Date.now() + remainingRef.current * 1000 : null
+        return nextRunning
+      })
     }
   }, [currentStep.durationSec])
 
-  // Drift-free 1s interval with gentle 3-2-1 countdown audio cues
+  // Wall-clock deadline countdown resilient to mobile background throttling + gentle 3-2-1 cues
   useEffect(() => {
-    if (!isRunning || isComplete) return
-    const timer = window.setInterval(() => {
-      const current = remainingRef.current
-      if (current <= 1) {
+    if (!isRunning || isComplete) {
+      stepDeadlineMsRef.current = null
+      return
+    }
+    if (stepDeadlineMsRef.current === null) {
+      stepDeadlineMsRef.current = Date.now() + remainingRef.current * 1000
+    }
+
+    const syncClock = () => {
+      if (stepDeadlineMsRef.current === null) return
+      const nextVal = computeRemainingFromDeadline(stepDeadlineMsRef.current, Date.now())
+      if (nextVal === remainingRef.current) return
+
+      if (nextVal <= 0) {
         remainingRef.current = 0
         if (autoAdvance) {
           const nextIdx = stepIndex + 1
           if (nextIdx >= coffee.steps.length) {
+            stepDeadlineMsRef.current = null
             setRemainingSec(0)
             setIsRunning(false)
             setCompletedAt(new Date().toISOString())
             setIsComplete(true)
             onBrewComplete()
+            triggerHaptic('complete')
             if (!soundMuted) playGentleChime('complete')
           } else {
             const nextStepObj = coffee.steps[nextIdx]
             remainingRef.current = nextStepObj.durationSec
+            stepDeadlineMsRef.current =
+              nextStepObj.durationSec > 0 ? Date.now() + nextStepObj.durationSec * 1000 : null
+            triggerHaptic('step')
             if (!soundMuted) playGentleChime('step')
             setStepIndex(nextIdx)
             setRemainingSec(nextStepObj.durationSec)
             setIsRunning(nextStepObj.durationSec > 0)
           }
         } else {
+          stepDeadlineMsRef.current = null
           setRemainingSec(0)
           setIsRunning(false)
+          triggerHaptic('step')
           if (!soundMuted) playGentleChime('step')
         }
       } else {
-        const nextVal = current - 1
         remainingRef.current = nextVal
         if (nextVal <= 3 && nextVal >= 1 && !soundMuted) {
           playGentleChime('countdown')
         }
         setRemainingSec(nextVal)
       }
-    }, 1000)
-    return () => window.clearInterval(timer)
+    }
+
+    const timer = window.setInterval(syncClock, 250)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') syncClock()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [autoAdvance, coffee.steps, isComplete, isRunning, onBrewComplete, soundMuted, stepIndex])
 
   // Keep mobile/tablet screen awake during active countdown (and re-acquire on tab return)
@@ -319,9 +375,7 @@ export function BrewStudio({
         goToStep(stepIndex - 1, false)
       } else if ((e.key === 'r' || e.key === 'R') && currentStep.durationSec > 0) {
         e.preventDefault()
-        setIsRunning(false)
-        remainingRef.current = currentStep.durationSec
-        setRemainingSec(currentStep.durationSec)
+        resetCurrentStepTimer()
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault()
         onToggleSoundMuted()
@@ -335,6 +389,7 @@ export function BrewStudio({
     isActive,
     isComplete,
     onToggleSoundMuted,
+    resetCurrentStepTimer,
     stepIndex,
     toggleOrRestartTimer,
   ])
@@ -1301,22 +1356,14 @@ export function BrewStudio({
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          onClick={() => {
-                            setIsRunning(false)
-                            remainingRef.current = currentStep.durationSec
-                            setRemainingSec(currentStep.durationSec)
-                          }}
+                          onClick={resetCurrentStepTimer}
                         >
                           ↺ 重新计时
                         </button>
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          onClick={() => {
-                            const next = remainingRef.current + 10
-                            remainingRef.current = next
-                            setRemainingSec(next)
-                          }}
+                          onClick={() => nudgeRemainingSec(10)}
                         >
                           +10 秒多泡会儿
                         </button>
@@ -1335,33 +1382,21 @@ export function BrewStudio({
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"
-                        onClick={() => {
-                          setIsRunning(false)
-                          remainingRef.current = currentStep.durationSec
-                          setRemainingSec(currentStep.durationSec)
-                        }}
+                        onClick={resetCurrentStepTimer}
                       >
                         重置
                       </button>
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
-                        onClick={() => {
-                          const next = Math.max(1, remainingRef.current - 10)
-                          remainingRef.current = next
-                          setRemainingSec(next)
-                        }}
+                        onClick={() => nudgeRemainingSec(-10)}
                       >
                         -10 秒
                       </button>
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
-                        onClick={() => {
-                          const next = remainingRef.current + 10
-                          remainingRef.current = next
-                          setRemainingSec(next)
-                        }}
+                        onClick={() => nudgeRemainingSec(10)}
                       >
                         +10 秒
                       </button>
@@ -1490,13 +1525,25 @@ export function BrewStudio({
                   <span style={{ color: 'var(--espresso-600)', fontSize: '0.78rem' }}>
                     本步进阶秘诀：{currentStep.baristaTip}
                   </span>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() => handleChangeGuideMode('pro')}
-                  >
-                    切换 ⚙ 专业参数微调
-                  </button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {onOpenTroubleshoot && (
+                      <button
+                        id="studio-sos-troubleshoot-btn"
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={onOpenTroubleshoot}
+                      >
+                        🔬 深度翻车诊断室 →
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => handleChangeGuideMode('pro')}
+                    >
+                      切换 ⚙ 专业参数微调
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

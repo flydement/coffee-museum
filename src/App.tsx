@@ -495,6 +495,7 @@ export default function App() {
                   onBrewRestart={() => setHasActiveBrew(true)}
                   onGoArchive={() => handleNavigate('archive')}
                   onOpenQuickFinder={() => setQuickFinderOpen(true)}
+                  onOpenTroubleshoot={() => handleNavigate('atlas', 'troubleshoot')}
                   onLiveStatusChange={setLiveBrewStatus}
                   existingCount={archive.length}
                 />
