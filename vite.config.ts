@@ -11,11 +11,23 @@ export default defineConfig({
           if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
             return 'vendor-react'
           }
-          if (
-            id.includes('/src/data/coffees.ts') ||
-            id.includes('/src/data/coffeesExpansion.ts')
-          ) {
-            return 'data-coffees'
+          if (id.includes('/src/data/coffeesCore.ts')) {
+            return 'data-coffees-core'
+          }
+          if (id.includes('/src/data/coffeesExpansion.ts')) {
+            return 'data-coffees-expansion'
+          }
+          if (id.includes('/src/data/exhibitExtras.ts')) {
+            return 'data-extras'
+          }
+          if (id.includes('/src/data/atlas.ts')) {
+            return 'data-atlas'
+          }
+          if (id.includes('/src/components/BrewAnimation.tsx')) {
+            return 'feature-brew-animation'
+          }
+          if (id.includes('/src/utils/exportCard.ts')) {
+            return 'feature-export-card'
           }
           return undefined
         },

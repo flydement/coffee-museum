@@ -16,6 +16,7 @@ import {
 } from '../utils/equipment'
 import { buildBeginnerRecipeSummary } from '../utils/beginnerGuide'
 import {
+  acquireModalScrollLock,
   copyTextToClipboard,
   findSimilarExhibits,
   formatRecipeShareText,
@@ -103,10 +104,7 @@ export function MuseumGallery({
   // Lock background scroll while compare modal is open
   useEffect(() => {
     if (!showCompareModal) return
-    document.body.classList.add('modal-open')
-    return () => {
-      document.body.classList.remove('modal-open')
-    }
+    return acquireModalScrollLock()
   }, [showCompareModal])
 
   const categoryCounts = useMemo(() => {
@@ -951,7 +949,14 @@ function SpecimenModal({
   const [copiedLink, setCopiedLink] = useState(false)
   const copyRecipeTimerRef = useRef<number | null>(null)
   const copyLinkTimerRef = useRef<number | null>(null)
-  const scaled = scaleRecipe(coffee, servings, tastePreset)
+  const scaled = useMemo(
+    () => scaleRecipe(coffee, servings, tastePreset),
+    [coffee, servings, tastePreset]
+  )
+  const beginnerGuide = useMemo(
+    () => buildBeginnerRecipeSummary(coffee, scaled),
+    [coffee, scaled]
+  )
   const extra = EXHIBIT_EXTRAS[coffee.id]
   const similarExhibits = useMemo(
     () => findSimilarExhibits(coffee, COFFEE_EXHIBITS, 3),
@@ -965,9 +970,9 @@ function SpecimenModal({
   const canStepPool = browsePool.length > 1 && currentPoolIdx >= 0
 
   useEffect(() => {
-    document.body.classList.add('modal-open')
+    const releaseScrollLock = acquireModalScrollLock()
     return () => {
-      document.body.classList.remove('modal-open')
+      releaseScrollLock()
       if (copyRecipeTimerRef.current) window.clearTimeout(copyRecipeTimerRef.current)
       if (copyLinkTimerRef.current) window.clearTimeout(copyLinkTimerRef.current)
     }
@@ -1200,15 +1205,10 @@ function SpecimenModal({
               </div>
             </div>
 
-            {(() => {
-              const guide = buildBeginnerRecipeSummary(coffee, scaled)
-              return (
-                <div className="specimen-household-strip">
-                  <strong>🏠 家用无秤参考：</strong>
-                  🥄 {guide.spoonText} · 💧 {guide.waterText} · 🔥 {guide.tempText} · 🧂 {guide.grindText}
-                </div>
-              )
-            })()}
+            <div className="specimen-household-strip">
+              <strong>🏠 家用无秤参考：</strong>
+              🥄 {beginnerGuide.spoonText} · 💧 {beginnerGuide.waterText} · 🔥 {beginnerGuide.tempText} · 🧂 {beginnerGuide.grindText}
+            </div>
 
             <div className="spec-kpi" style={{ marginBottom: 14 }}>
               <span className="spec-kpi-label">研磨粗细刻度（1 极细 — 10 极粗）</span>

@@ -196,6 +196,62 @@ function expandTokenAliases(token: string): string[] {
   return aliases ? [token, ...aliases] : [token]
 }
 
+interface IndexedExhibit {
+  coffee: CoffeeExhibit
+  name: string
+  en: string
+  no: string
+  origin: string
+  method: string
+  roast: string
+  process: string
+  difficulty: string
+  temperature: string
+  notes: string
+  haystack: string
+}
+
+const exhibitIndexCache = new WeakMap<readonly CoffeeExhibit[], IndexedExhibit[]>()
+
+function getIndexedExhibits(exhibits: readonly CoffeeExhibit[]): IndexedExhibit[] {
+  const cached = exhibitIndexCache.get(exhibits)
+  if (cached) return cached
+
+  const indexed = exhibits.map((coffee) => {
+    const equipGroup = getEquipmentGroupForMethod(coffee.method)
+    const name = coffee.name.toLowerCase()
+    const en = coffee.englishName.toLowerCase()
+    const no = coffee.exhibitNo.toLowerCase()
+    const origin = coffee.origin.toLowerCase()
+    const method = `${coffee.methodLabel} ${equipGroup.label} ${equipGroup.keywords.join(' ')}`.toLowerCase()
+    const category = coffee.category.toLowerCase()
+    const roast = coffee.roast.toLowerCase()
+    const process = coffee.process.toLowerCase()
+    const difficulty = coffee.recipe.difficulty.toLowerCase()
+    const temperature = coffee.temperature.toLowerCase()
+    const notes = coffee.flavorNotes.join(' ').toLowerCase()
+    const subtitle = coffee.subtitle.toLowerCase()
+    const haystack = `${name} ${en} ${no} ${origin} ${method} ${category} ${roast} ${process} ${difficulty} ${temperature} ${notes} ${subtitle}`
+    return {
+      coffee,
+      name,
+      en,
+      no,
+      origin,
+      method,
+      roast,
+      process,
+      difficulty,
+      temperature,
+      notes,
+      haystack,
+    }
+  })
+
+  exhibitIndexCache.set(exhibits, indexed)
+  return indexed
+}
+
 export function searchMuseumCatalog(
   query: string,
   exhibits: readonly CoffeeExhibit[],
@@ -211,70 +267,59 @@ export function searchMuseumCatalog(
   }
 
   const tokens = q.split(/\s+/).filter(Boolean)
+  const tokenAliases = tokens.map((token) => ({
+    token,
+    aliases: expandTokenAliases(token),
+  }))
 
-  const allScored = exhibits
-    .map((coffee) => {
-      const equipGroup = getEquipmentGroupForMethod(coffee.method)
-      const name = coffee.name.toLowerCase()
-      const en = coffee.englishName.toLowerCase()
-      const no = coffee.exhibitNo.toLowerCase()
-      const origin = coffee.origin.toLowerCase()
-      const method = `${coffee.methodLabel} ${equipGroup.label} ${equipGroup.keywords.join(' ')}`.toLowerCase()
-      const category = coffee.category.toLowerCase()
-      const roast = coffee.roast.toLowerCase()
-      const process = coffee.process.toLowerCase()
-      const difficulty = coffee.recipe.difficulty.toLowerCase()
-      const temperature = coffee.temperature.toLowerCase()
-      const notes = coffee.flavorNotes.join(' ').toLowerCase()
-      const subtitle = coffee.subtitle.toLowerCase()
-      const haystack = `${name} ${en} ${no} ${origin} ${method} ${category} ${roast} ${process} ${difficulty} ${temperature} ${notes} ${subtitle}`
+  const indexedExhibits = getIndexedExhibits(exhibits)
+  const allScored: { coffee: CoffeeExhibit; score: number }[] = []
 
-      if (
-        !tokens.every((t) =>
-          expandTokenAliases(t).some((alias) => haystack.includes(alias))
-        )
-      ) {
-        return { coffee, score: 0 }
+  for (const entry of indexedExhibits) {
+    if (
+      !tokenAliases.every(({ aliases }) =>
+        aliases.some((alias) => entry.haystack.includes(alias))
+      )
+    ) {
+      continue
+    }
+
+    let score = 10
+    for (const { token, aliases } of tokenAliases) {
+      if (entry.no === token || entry.name.startsWith(token)) score += 65
+      else if (entry.name.includes(token)) score += 48
+      else if (aliases.some((term) => entry.name.includes(term))) score += 32
+
+      if (entry.en.includes(token)) score += 28
+      else if (aliases.some((term) => entry.en.includes(term))) score += 18
+
+      if (entry.notes.includes(token)) score += 26
+      else if (aliases.some((term) => entry.notes.includes(term))) score += 14
+
+      if (entry.origin.includes(token)) score += 22
+      else if (aliases.some((term) => entry.origin.includes(term))) score += 12
+
+      if (entry.method.includes(token)) score += 22
+      else if (aliases.some((term) => entry.method.includes(term))) score += 14
+
+      if (entry.process.includes(token) || entry.roast.includes(token)) score += 16
+      else if (aliases.some((term) => entry.process.includes(term) || entry.roast.includes(term))) score += 10
+
+      if (entry.difficulty.includes(token) || entry.temperature.includes(token)) score += 18
+      else if (aliases.some((term) => entry.difficulty.includes(term) || entry.temperature.includes(term))) {
+        score += 12
       }
+    }
+    allScored.push({ coffee: entry.coffee, score })
+  }
 
-      let score = 10
-      for (const token of tokens) {
-        const aliases = expandTokenAliases(token)
-        if (no === token || name.startsWith(token)) score += 65
-        else if (name.includes(token)) score += 48
-        else if (aliases.some((term) => name.includes(term))) score += 32
-
-        if (en.includes(token)) score += 28
-        else if (aliases.some((term) => en.includes(term))) score += 18
-
-        if (notes.includes(token)) score += 26
-        else if (aliases.some((term) => notes.includes(term))) score += 14
-
-        if (origin.includes(token)) score += 22
-        else if (aliases.some((term) => origin.includes(term))) score += 12
-
-        if (method.includes(token)) score += 22
-        else if (aliases.some((term) => method.includes(term))) score += 14
-
-        if (process.includes(token) || roast.includes(token)) score += 16
-        else if (aliases.some((term) => process.includes(term) || roast.includes(term))) score += 10
-
-        if (difficulty.includes(token) || temperature.includes(token)) score += 18
-        else if (aliases.some((term) => difficulty.includes(term) || temperature.includes(term))) {
-          score += 12
-        }
-      }
-      return { coffee, score }
-    })
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score)
-
+  allScored.sort((a, b) => b.score - a.score)
   const scoredExhibits = allScored.slice(0, limit).map((item) => item.coffee)
 
   const matchedShortcuts = MUSEUM_SHORTCUT_ITEMS.filter((item) => {
     const haystack = `${item.title} ${item.subtitle} ${item.keywords.join(' ')}`.toLowerCase()
-    return tokens.every((t) =>
-      expandTokenAliases(t).some((alias) => haystack.includes(alias))
+    return tokenAliases.every(({ aliases }) =>
+      aliases.some((alias) => haystack.includes(alias))
     )
   })
 

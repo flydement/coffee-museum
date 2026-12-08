@@ -1,11 +1,13 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  COFFEE_EXHIBITS,
+  CORE_COFFEE_EXHIBITS,
   CURATOR_SCENARIOS,
   MOOD_FLAVOR_OPTIONS,
-} from '../data/coffees'
-import { EXHIBIT_EXTRAS, getDailyFeaturedIndex } from '../data/exhibitExtras'
+  TOTAL_CATALOG_COUNT,
+} from '../data/coffeesCore'
+import { getDailyFeaturedIndex, loadExhibitExtras } from '../data/catalogLoader'
+import type { ExhibitEditorialExtra } from '../data/exhibitExtras'
 import type {
   CoffeeExhibit,
   DrinkCategory,
@@ -14,10 +16,11 @@ import type {
   TemperatureStyle,
 } from '../types/coffee'
 import { EQUIPMENT_FILTER_GROUPS, matchesEquipmentFilter } from '../utils/equipment'
-import { playGentleChime, scoreExhibitMatch } from '../utils/platform'
+import { acquireModalScrollLock, playGentleChime, scoreExhibitMatch } from '../utils/platform'
 import { BookmarkHeartIcon, CupEmblem } from './Icons'
 
 interface FlavorCuratorProps {
+  exhibits?: CoffeeExhibit[]
   preference: FlavorPreference
   onChangePreference: (next: FlavorPreference) => void
   onSelectInspect: (coffee: CoffeeExhibit) => void
@@ -90,9 +93,10 @@ const HERO_EXHIBITION_SLIDES = [
 ] as const
 
 const HERO_SLIDE_INTERVAL_MS = 4500
-const TOTAL_BREW_METHODS = new Set(COFFEE_EXHIBITS.map((c) => c.method)).size
+const TOTAL_BREW_METHODS = new Set(CORE_COFFEE_EXHIBITS.map((c) => c.method)).size
 
 export function FlavorCurator({
+  exhibits = CORE_COFFEE_EXHIBITS,
   preference,
   onChangePreference,
   onSelectInspect,
@@ -107,8 +111,10 @@ export function FlavorCurator({
   const [blindBoxOpen, setBlindBoxOpen] = useState(false)
   const [blindBoxScope, setBlindBoxScope] = useState<'全部' | DrinkCategory>('全部')
   const [isDrawing, setIsDrawing] = useState(false)
-  const [drawnCoffee, setDrawnCoffee] = useState<CoffeeExhibit>(COFFEE_EXHIBITS[0])
+  const [drawnCoffee, setDrawnCoffee] = useState<CoffeeExhibit>(exhibits[0] ?? CORE_COFFEE_EXHIBITS[0])
+  const [exhibitExtras, setExhibitExtras] = useState<Record<string, ExhibitEditorialExtra> | null>(null)
   const drawTimerRef = useRef<number | null>(null)
+  const catalogCount = Math.max(TOTAL_CATALOG_COUNT, exhibits.length)
 
   // Seamless infinite hero artwork carousel state
   const [slideTrackIdx, setSlideTrackIdx] = useState(0)
@@ -179,7 +185,7 @@ export function FlavorCurator({
   }
 
   const dailyCoffee = useMemo(
-    () => COFFEE_EXHIBITS[getDailyFeaturedIndex(COFFEE_EXHIBITS.length)],
+    () => CORE_COFFEE_EXHIBITS[getDailyFeaturedIndex(CORE_COFFEE_EXHIBITS.length)],
     []
   )
 
@@ -190,14 +196,25 @@ export function FlavorCurator({
   }, [])
 
   useEffect(() => {
+    if (!blindBoxOpen || exhibitExtras) return
+    let cancelled = false
+    void loadExhibitExtras().then((extras) => {
+      if (!cancelled) setExhibitExtras(extras)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [blindBoxOpen, exhibitExtras])
+
+  useEffect(() => {
     if (!blindBoxOpen) return
-    document.body.classList.add('modal-open')
+    const releaseScrollLock = acquireModalScrollLock()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setBlindBoxOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => {
-      document.body.classList.remove('modal-open')
+      releaseScrollLock()
       window.removeEventListener('keydown', onKey)
     }
   }, [blindBoxOpen])
@@ -207,15 +224,15 @@ export function FlavorCurator({
   const rankedExhibits = useMemo(() => {
     const pool =
       activeEquipment !== 'all'
-        ? COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, activeEquipment))
-        : COFFEE_EXHIBITS
+        ? exhibits.filter((c) => matchesEquipmentFilter(c, activeEquipment))
+        : exhibits
     return pool
       .map((coffee) => ({
         coffee,
         match: scoreExhibitMatch(coffee, preference),
       }))
       .sort((a, b) => b.match - a.match)
-  }, [activeEquipment, preference])
+  }, [activeEquipment, exhibits, preference])
 
   const updatePrefManual = (next: FlavorPreference) => {
     setActiveScenarioId(null)
@@ -259,9 +276,9 @@ export function FlavorCurator({
 
     const pool =
       scope === '全部'
-        ? COFFEE_EXHIBITS
-        : COFFEE_EXHIBITS.filter((c) => c.category === scope)
-    const effectivePool = pool.length > 0 ? pool : COFFEE_EXHIBITS
+        ? exhibits
+        : exhibits.filter((c) => c.category === scope)
+    const effectivePool = pool.length > 0 ? pool : exhibits
     const target = effectivePool[Math.floor(Math.random() * effectivePool.length)]
     const totalTicks = 9
     let step = 0
@@ -284,7 +301,7 @@ export function FlavorCurator({
   }
 
   const topMatch = rankedExhibits[0]
-  const drawnExtra = EXHIBIT_EXTRAS[drawnCoffee.id]
+  const drawnExtra = exhibitExtras?.[drawnCoffee.id]
 
   return (
     <div className="view-enter">
@@ -319,7 +336,7 @@ export function FlavorCurator({
               className="btn btn-ghost"
               onClick={onOpenGallery}
             >
-              全部 {COFFEE_EXHIBITS.length} 款馆藏 →
+              全部 {catalogCount} 款馆藏 →
             </button>
           </div>
           <div className="daily-featured-strip">
@@ -340,12 +357,12 @@ export function FlavorCurator({
             <span className="beginner-starter-label">🌱 新手零失败第 1 杯：</span>
             <div className="beginner-starter-pills">
               {[
-                { id: 'colombia-pink-bourbon-clever', label: '聪明杯零翻车' },
+                { id: 'rwanda-bourbon-clever', label: '聪明杯零翻车' },
                 { id: 'yunnan-puer-wildflower-honey', label: '云南百花蜜手冲' },
                 { id: 'costa-rica-french-press', label: '法压壶懒人泡' },
                 { id: 'saigon-ca-phe-sua-da', label: '西贡冰炼乳' },
               ].map((starter) => {
-                const target = COFFEE_EXHIBITS.find((c) => c.id === starter.id)
+                const target = exhibits.find((c) => c.id === starter.id)
                 if (!target) return null
                 return (
                   <button
@@ -366,7 +383,7 @@ export function FlavorCurator({
           </div>
           <div className="hero-metrics">
             <div>
-              <div className="hero-metric-val">{COFFEE_EXHIBITS.length}</div>
+              <div className="hero-metric-val">{catalogCount}</div>
               <div className="hero-metric-label">世界代表性馆藏风味</div>
             </div>
             <div>
@@ -425,7 +442,11 @@ export function FlavorCurator({
                   <img
                     src={slide.src}
                     alt={slide.alt}
+                    width={1376}
+                    height={768}
                     loading={idx === 0 ? 'eager' : 'lazy'}
+                    decoding={idx === 0 ? 'sync' : 'async'}
+                    fetchPriority={idx === 0 ? 'high' : 'low'}
                     draggable={false}
                   />
                 </div>
@@ -840,7 +861,7 @@ export function FlavorCurator({
               className="btn btn-ghost btn-sm"
               onClick={onOpenGallery}
             >
-              前往展厅按条件精筛全部 {COFFEE_EXHIBITS.length} 款 →
+              前往展厅按条件精筛全部 {catalogCount} 款 →
             </button>
           </div>
         </div>
@@ -888,7 +909,7 @@ export function FlavorCurator({
                     disabled={isDrawing}
                     onClick={() => startBlindBoxDraw(sc)}
                   >
-                    {sc === '全部' ? `全部 ${COFFEE_EXHIBITS.length} 款` : sc}
+                    {sc === '全部' ? `全部 ${exhibits.length} 款` : sc}
                   </button>
                 ))}
               </div>

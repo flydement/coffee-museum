@@ -4039,3 +4039,155 @@ input[type='range'].museum-range::-webkit-slider-thumb:hover {
     font-size: 0.72rem;
   }
 }
+
+/* ==================== Mobile Visual, Touch Ergonomics & Fluid Motion Polish ==================== */
+button,
+a,
+input,
+select,
+[role='button'] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.specimen-modal,
+.quick-finder-body {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Accelerate 150-exhibit gallery & archive long-list scrolling on mobile and desktop */
+.gallery-grid .exhibit-card,
+.archive-grid .exhibit-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 290px;
+}
+
+@keyframes liveDotPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(75, 184, 119, 0.55);
+    transform: scale(1);
+  }
+  55% {
+    box-shadow: 0 0 0 6px rgba(75, 184, 119, 0);
+    transform: scale(1.08);
+  }
+}
+
+@keyframes mobileSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.floating-brew-dot,
+.mobile-dock-live-dot {
+  animation: liveDotPulse 2s ease-in-out infinite;
+}
+
+/* Native tactile press feedback on touch-primary devices without sticky hover lift */
+@media (hover: none) {
+  .exhibit-card:hover,
+  .scenario-card:hover,
+  .equipment-chip:hover,
+  .similar-exhibit-card:hover,
+  .completion-next-item:hover {
+    transform: none;
+  }
+
+  .btn:active,
+  .mobile-dock-btn:active,
+  .equipment-chip:active,
+  .scenario-card:active,
+  .filter-pill:active,
+  .mood-pill:active,
+  .icon-pill-btn:active,
+  .specimen-pager-btn:active {
+    transform: scale(0.96);
+  }
+
+  input[type='range'].museum-range {
+    height: 8px;
+  }
+
+  input[type='range'].museum-range::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@media (max-width: 880px) {
+  .mobile-dock {
+    background: var(--masthead-bg);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+  }
+
+  .mobile-dock-btn {
+    transition: transform 0.14s ease, background-color 0.18s ease, color 0.18s ease;
+  }
+
+  .main-content {
+    padding: 18px 14px calc(var(--mobile-nav-height) + 42px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .compare-bar {
+    bottom: calc(var(--mobile-nav-height) + 12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .museum-footer {
+    padding-bottom: calc(var(--mobile-nav-height) + 34px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 760px) {
+  /* Convert 8 vertical scenario cards into a sleek horizontal snap rail on mobile */
+  .scenario-strip {
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(196px, 72vw);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 2px 18px 6px 2px;
+    margin-bottom: 22px;
+    -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+  }
+
+  .scenario-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scenario-card {
+    scroll-snap-align: start;
+  }
+}
+
+@media (max-width: 680px) {
+  /* Native bottom-sheet feel for detail, compare, blind-box & postcard modals on phones */
+  .modal-backdrop:not(.quick-finder-backdrop) {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-backdrop:not(.quick-finder-backdrop) .specimen-modal {
+    max-width: 100%;
+    max-height: 90dvh;
+    border-radius: 24px 24px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding: 20px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+    animation: mobileSheetSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+

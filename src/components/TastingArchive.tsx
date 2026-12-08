@@ -15,6 +15,7 @@ import {
   renderPostcardDataUrl,
 } from '../utils/exportCard'
 import {
+  acquireModalScrollLock,
   computeCuratorBadges,
   copyTextToClipboard,
   formatArchiveSummaryText,
@@ -124,23 +125,57 @@ export function TastingArchive({
     setBackupNotice('已更新品鉴星级与手记')
   }
 
-  const badges = computeCuratorBadges(records, COFFEE_EXHIBITS, bestQuizScore)
-  const uniqueCount = new Set(records.map((r) => r.coffeeId)).size
-  const avgRating =
-    records.length > 0
-      ? (records.reduce((sum, r) => sum + r.rating, 0) / records.length).toFixed(1)
-      : '—'
-  const unlockedBadges = badges.filter((b) => b.unlocked).length
+  const coffeeByIdMap = useMemo(
+    () => new Map<string, CoffeeExhibit>(COFFEE_EXHIBITS.map((c) => [c.id, c])),
+    []
+  )
+
+  const unlockedIdSet = useMemo(
+    () => new Set(records.map((r) => r.coffeeId)),
+    [records]
+  )
+
+  const hallPassportStats = useMemo(() => {
+    const categories = ['手冲黑咖', '意式奶咖', '冰爽特调', '复古器具'] as const
+    return categories.map((cat) => {
+      let total = 0
+      let lit = 0
+      for (const c of COFFEE_EXHIBITS) {
+        if (c.category === cat) {
+          total += 1
+          if (unlockedIdSet.has(c.id)) lit += 1
+        }
+      }
+      return { cat, total, lit, pct: Math.round((lit / Math.max(1, total)) * 100) }
+    })
+  }, [unlockedIdSet])
+
+  const badges = useMemo(
+    () => computeCuratorBadges(records, COFFEE_EXHIBITS, bestQuizScore),
+    [bestQuizScore, records]
+  )
+  const uniqueCount = unlockedIdSet.size
+  const avgRating = useMemo(
+    () =>
+      records.length > 0
+        ? (records.reduce((sum, r) => sum + r.rating, 0) / records.length).toFixed(1)
+        : '—',
+    [records]
+  )
+  const unlockedBadges = useMemo(
+    () => badges.filter((b) => b.unlocked).length,
+    [badges]
+  )
 
   useEffect(() => {
     if (!previewRec) return
-    document.body.classList.add('modal-open')
+    const releaseScrollLock = acquireModalScrollLock()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setPreviewRec(null)
     }
     window.addEventListener('keydown', onKey)
     return () => {
-      document.body.classList.remove('modal-open')
+      releaseScrollLock()
       window.removeEventListener('keydown', onKey)
     }
   }, [previewRec])
@@ -347,25 +382,19 @@ export function TastingArchive({
 
       {/* 4-Hall Collection Passport Progress */}
       <section className="archive-passport-strip" aria-label="四大展区点亮护照进度">
-        {(['手冲黑咖', '意式奶咖', '冰爽特调', '复古器具'] as const).map((cat) => {
-          const hallItems = COFFEE_EXHIBITS.filter((c) => c.category === cat)
-          const unlockedSet = new Set(records.map((r) => r.coffeeId))
-          const lit = hallItems.filter((c) => unlockedSet.has(c.id)).length
-          const pct = Math.round((lit / Math.max(1, hallItems.length)) * 100)
-          return (
-            <div key={cat} className="archive-passport-cell">
-              <div className="archive-passport-head">
-                <span>{cat}</span>
-                <span className="mono">
-                  {lit} / {hallItems.length}
-                </span>
-              </div>
-              <div className="archive-passport-track" aria-hidden="true">
-                <div className="archive-passport-fill" style={{ width: `${pct}%` }} />
-              </div>
+        {hallPassportStats.map(({ cat, total, lit, pct }) => (
+          <div key={cat} className="archive-passport-cell">
+            <div className="archive-passport-head">
+              <span>{cat}</span>
+              <span className="mono">
+                {lit} / {total}
+              </span>
             </div>
-          )
-        })}
+            <div className="archive-passport-track" aria-hidden="true">
+              <div className="archive-passport-fill" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        ))}
       </section>
 
       {/* Personal Flavor Portrait */}
@@ -561,7 +590,7 @@ export function TastingArchive({
               { id: 'yunnan-puer-wildflower-honey', label: '🍯 云南百花蜜手冲' },
               { id: 'costa-rica-french-press', label: '☕ 法压壶懒人泡' },
             ].map((starter) => {
-              const target = COFFEE_EXHIBITS.find((c) => c.id === starter.id)
+              const target = coffeeByIdMap.get(starter.id)
               if (!target) return null
               return (
                 <button
@@ -602,7 +631,7 @@ export function TastingArchive({
       ) : (
         <div className="archive-grid">
           {filteredRecords.map((rec) => {
-            const matchedCoffee = COFFEE_EXHIBITS.find((c) => c.id === rec.coffeeId)
+            const matchedCoffee = coffeeByIdMap.get(rec.coffeeId)
             const isEditing = editingId === rec.recordId
             return (
               <article key={rec.recordId} className="exhibit-card">

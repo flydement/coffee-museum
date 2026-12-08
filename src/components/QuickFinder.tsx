@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { COFFEE_EXHIBITS } from '../data/coffees'
 import type { AppView, AtlasSection, CoffeeExhibit } from '../types/coffee'
-import { playGentleChime } from '../utils/platform'
+import { acquireModalScrollLock, playGentleChime } from '../utils/platform'
 import { searchMuseumCatalog, type MuseumShortcutItem } from '../utils/search'
 import { CupEmblem, SearchIcon } from './Icons'
 
@@ -56,6 +56,7 @@ export function QuickFinder({
   const [activeIndex, setActiveIndex] = useState(0)
   const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches())
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const listBodyRef = useRef<HTMLDivElement | null>(null)
 
   const recordRecentQuery = (rawQuery: string) => {
     const clean = rawQuery.trim()
@@ -102,15 +103,21 @@ export function QuickFinder({
 
   useEffect(() => {
     if (!open) return
-    document.body.classList.add('modal-open')
+    const releaseScrollLock = acquireModalScrollLock()
     const timer = window.setTimeout(() => {
       inputRef.current?.focus()
     }, 20)
     return () => {
-      document.body.classList.remove('modal-open')
+      releaseScrollLock()
       window.clearTimeout(timer)
     }
   }, [open])
+
+  useEffect(() => {
+    if (!open || safeActiveIndex < 0) return
+    const activeEl = listBodyRef.current?.querySelector<HTMLElement>('.quick-finder-row.active')
+    activeEl?.scrollIntoView({ block: 'nearest' })
+  }, [open, safeActiveIndex])
 
   const handleClose = () => {
     setQuery('')
@@ -134,6 +141,7 @@ export function QuickFinder({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
+        e.stopImmediatePropagation()
         setQuery('')
         setActiveIndex(0)
         onClose()
@@ -165,8 +173,8 @@ export function QuickFinder({
         }
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [flatRows, onClose, onInspectCoffee, onNavigateView, open, query, safeActiveIndex])
 
   if (!open) return null
@@ -258,7 +266,7 @@ export function QuickFinder({
           </div>
         )}
 
-        <div className="quick-finder-body">
+        <div ref={listBodyRef} className="quick-finder-body">
           {flatRows.length === 0 ? (
             <div className="quick-finder-empty">
               未找到与「{query}」匹配的展品或功能，试试搜「雪莉桶」「云南百花蜜」「越南壶」或「风味轮」。

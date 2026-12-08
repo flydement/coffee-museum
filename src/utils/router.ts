@@ -16,6 +16,14 @@ const VALID_ATLAS_SECTIONS = new Set<AtlasSection>([
   'quiz',
 ])
 
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
 export function parseMuseumHash(
   rawHash: string,
   exhibits: readonly CoffeeExhibit[]
@@ -24,8 +32,8 @@ export function parseMuseumHash(
   if (!cleaned) return { view: 'curator' }
 
   const [headRaw, paramRaw] = cleaned.split('/')
-  const head = decodeURIComponent(headRaw || '').toLowerCase()
-  const param = paramRaw ? decodeURIComponent(paramRaw).trim() : undefined
+  const head = safeDecodeURIComponent(headRaw || '').toLowerCase()
+  const param = paramRaw ? safeDecodeURIComponent(paramRaw).trim() : undefined
 
   const hasExhibit = (id?: string) =>
     Boolean(id && exhibits.some((item) => item.id === id))

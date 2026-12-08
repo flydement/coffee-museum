@@ -38,6 +38,7 @@ import {
 } from '../src/utils/equipment.ts'
 import { isColdBrewRecord } from '../src/utils/exportCard.ts'
 import {
+  acquireModalScrollLock,
   computeCuratorBadges,
   computeRemainingFromDeadline,
   findSimilarExhibits,
@@ -368,6 +369,7 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
       atlasSection: 'map',
     })
     assert.deepEqual(parseMuseumHash('#unknown-route', COFFEE_EXHIBITS), { view: 'curator' })
+    assert.deepEqual(parseMuseumHash('#exhibit/%E0%A4%A', COFFEE_EXHIBITS), { view: 'gallery' })
 
     assert.equal(
       buildMuseumHash({ view: 'gallery', exhibitId: 'panama-geisha' }),
@@ -657,7 +659,7 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
 
     // Every single one of the 150 exhibits & all their steps produce valid beginner cues
     for (const coffee of COFFEE_EXHIBITS) {
-      const scaled = scaleRecipe(coffee, 1, 'balanced')
+      const scaled = scaleRecipe(coffee, 1, 'standard')
       const summary = buildBeginnerRecipeSummary(coffee, scaled)
       assert.ok(summary.spoonText.includes('平勺'), `Missing spoonText for ${coffee.id}`)
       assert.ok(summary.waterText.length > 0, `Missing waterText for ${coffee.id}`)
@@ -754,6 +756,13 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
     const empty = getAdjacentExhibit([], 'any', 1)
     assert.equal(empty.exhibit, null)
     assert.equal(empty.total, 0)
+
+    // Reference-counted modal scroll lock safely no-ops in Node without document
+    assert.doesNotThrow(() => {
+      const release = acquireModalScrollLock()
+      release()
+      release()
+    })
   })
 })
 

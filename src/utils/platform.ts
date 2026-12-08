@@ -277,24 +277,24 @@ export function computeCuratorBadges(
   allCoffees: CoffeeExhibit[],
   bestQuizScore = 0
 ): CuratorBadge[] {
-  const uniqueIds = new Set(records.map((r) => r.coffeeId))
-  const pourOverCount = records.filter((r) => {
-    const item = allCoffees.find((c) => c.id === r.coffeeId)
-    return item?.category === '手冲黑咖'
-  }).length
-  const milkOrIcedCount = records.filter((r) => {
-    const item = allCoffees.find((c) => c.id === r.coffeeId)
-    return item?.category === '意式奶咖' || item?.category === '冰爽特调'
-  }).length
-  const retroCount = records.filter((r) => {
-    const item = allCoffees.find((c) => c.id === r.coffeeId)
-    return item?.category === '复古器具'
-  }).length
-  const noteCount = records.filter((r) => r.tastingNote.trim().length >= 4).length
-  const phinCount = records.filter((r) => {
-    const item = allCoffees.find((c) => c.id === r.coffeeId)
-    return item?.method === 'phin'
-  }).length
+  const coffeeById = new Map<string, CoffeeExhibit>(allCoffees.map((c) => [c.id, c]))
+  const uniqueIds = new Set<string>()
+  let pourOverCount = 0
+  let milkOrIcedCount = 0
+  let retroCount = 0
+  let noteCount = 0
+  let phinCount = 0
+
+  for (const r of records) {
+    uniqueIds.add(r.coffeeId)
+    if (r.tastingNote.trim().length >= 4) noteCount += 1
+    const item = coffeeById.get(r.coffeeId)
+    if (!item) continue
+    if (item.category === '手冲黑咖') pourOverCount += 1
+    else if (item.category === '意式奶咖' || item.category === '冰爽特调') milkOrIcedCount += 1
+    else if (item.category === '复古器具') retroCount += 1
+    if (item.method === 'phin') phinCount += 1
+  }
 
   return [
     {
@@ -449,6 +449,29 @@ export function getAdjacentExhibit(
   }
   const nextIdx = (currentIdx + delta + total) % total
   return { exhibit: list[nextIdx], index: nextIdx, total }
+}
+
+let activeModalScrollLocks = 0
+
+/**
+ * Reference-counted body scroll lock so stacked modals (e.g., SpecimenModal + QuickFinder)
+ * do not prematurely unlock page scrolling when the top-most modal closes.
+ */
+export function acquireModalScrollLock(): () => void {
+  if (typeof document === 'undefined') return () => {}
+  activeModalScrollLocks += 1
+  if (activeModalScrollLocks === 1) {
+    document.body.classList.add('modal-open')
+  }
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    activeModalScrollLocks = Math.max(0, activeModalScrollLocks - 1)
+    if (activeModalScrollLocks === 0) {
+      document.body.classList.remove('modal-open')
+    }
+  }
 }
 
 

@@ -164,7 +164,10 @@ export function BrewStudio({
 
   const currentStep = coffee.steps[stepIndex] ?? coffee.steps[0]
   const prevStep = stepIndex > 0 ? coffee.steps[stepIndex - 1] : undefined
-  const scaled = scaleRecipe(coffee, servings, tastePreset)
+  const scaled = useMemo(
+    () => scaleRecipe(coffee, servings, tastePreset),
+    [coffee, servings, tastePreset]
+  )
   const beginnerSummary = useMemo(
     () => buildBeginnerRecipeSummary(coffee, scaled),
     [coffee, scaled]

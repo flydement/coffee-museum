@@ -3,8 +3,7 @@ import type { LiveBrewStatus } from './components/BrewStudio'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { FlavorCurator } from './components/FlavorCurator'
 import { Header } from './components/Header'
-import { QuickFinder } from './components/QuickFinder'
-import { COFFEE_EXHIBITS } from './data/coffees'
+import { CORE_COFFEE_EXHIBITS, loadFullCoffeeCatalog } from './data/catalogLoader'
 import type {
   AppView,
   AtlasSection,
@@ -30,6 +29,9 @@ const CoffeeAtlas = lazy(() =>
 )
 const TastingArchive = lazy(() =>
   import('./components/TastingArchive').then((m) => ({ default: m.TastingArchive }))
+)
+const QuickFinder = lazy(() =>
+  import('./components/QuickFinder').then((m) => ({ default: m.QuickFinder }))
 )
 
 const ARCHIVE_STORAGE_KEY = 'atelier_coffee_museum_archive_v1'
@@ -88,12 +90,14 @@ function loadSoundMuted(): boolean {
 
 function resolveInitialRoute() {
   if (typeof window === 'undefined') {
-    return parseMuseumHash('', COFFEE_EXHIBITS)
+    return parseMuseumHash('', CORE_COFFEE_EXHIBITS)
   }
-  return parseMuseumHash(window.location.hash, COFFEE_EXHIBITS)
+  return parseMuseumHash(window.location.hash, CORE_COFFEE_EXHIBITS)
 }
 
 export default function App() {
+  const [catalog, setCatalog] = useState<CoffeeExhibit[]>(CORE_COFFEE_EXHIBITS)
+  const catalogRef = useRef<CoffeeExhibit[]>(CORE_COFFEE_EXHIBITS)
   const [initialRoute] = useState(() => resolveInitialRoute())
   const isPoppingHistoryRef = useRef(false)
   const hasSyncedInitialHashRef = useRef(false)
@@ -125,13 +129,13 @@ export default function App() {
 
   const [inspectedCoffee, setInspectedCoffee] = useState<CoffeeExhibit | null>(() =>
     initialRoute.exhibitId
-      ? COFFEE_EXHIBITS.find((c) => c.id === initialRoute.exhibitId) ?? null
+      ? CORE_COFFEE_EXHIBITS.find((c) => c.id === initialRoute.exhibitId) ?? null
       : null
   )
   const [activeBrewCoffee, setActiveBrewCoffee] = useState<CoffeeExhibit>(() =>
     initialRoute.brewCoffeeId
-      ? COFFEE_EXHIBITS.find((c) => c.id === initialRoute.brewCoffeeId) ?? COFFEE_EXHIBITS[0]
-      : COFFEE_EXHIBITS[0]
+      ? CORE_COFFEE_EXHIBITS.find((c) => c.id === initialRoute.brewCoffeeId) ?? CORE_COFFEE_EXHIBITS[0]
+      : CORE_COFFEE_EXHIBITS[0]
   )
   const [activeServings, setActiveServings] = useState<number>(1)
   const [activeTastePreset, setActiveTastePreset] =
@@ -248,16 +252,72 @@ export default function App() {
     }
   }, [activeBrewCoffee.id, activeView, atlasSection, inspectedCoffee?.id])
 
+  // Progressively hydrate the 90 expansion exhibits after first paint (or immediately for deep links)
+  useEffect(() => {
+    let cancelled = false
+    const rawHash = window.location.hash
+    const needsImmediateDeepLink =
+      (rawHash.startsWith('#exhibit/') && !initialRoute.exhibitId) ||
+      (rawHash.startsWith('#studio/') && !initialRoute.brewCoffeeId)
+
+    const hydrateCatalog = () => {
+      void loadFullCoffeeCatalog().then((full) => {
+        if (cancelled) return
+        catalogRef.current = full
+        setCatalog(full)
+        if (needsImmediateDeepLink) {
+          const resolved = parseMuseumHash(window.location.hash, full)
+          if (resolved.view === 'gallery' && resolved.exhibitId) {
+            const match = full.find((c) => c.id === resolved.exhibitId) ?? null
+            if (match) setInspectedCoffee(match)
+          } else if (resolved.view === 'studio' && resolved.brewCoffeeId) {
+            const match = full.find((c) => c.id === resolved.brewCoffeeId)
+            if (match) {
+              setActiveBrewCoffee(match)
+              setHasActiveBrew(true)
+            }
+          }
+        }
+      })
+    }
+
+    if (needsImmediateDeepLink) {
+      hydrateCatalog()
+      return () => {
+        cancelled = true
+      }
+    }
+
+    if ('requestIdleCallback' in window) {
+      const win = window as Window & {
+        requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number
+        cancelIdleCallback: (id: number) => void
+      }
+      const idleId = win.requestIdleCallback(hydrateCatalog, { timeout: 1400 })
+      return () => {
+        cancelled = true
+        win.cancelIdleCallback(idleId)
+      }
+    }
+
+    const timerId = setTimeout(hydrateCatalog, 160)
+    return () => {
+      cancelled = true
+      clearTimeout(timerId)
+    }
+  }, [initialRoute.brewCoffeeId, initialRoute.exhibitId])
+
   // Support browser Back/Forward, Android swipe-back, and external hash changes
   useEffect(() => {
     const syncFromLocationHash = () => {
       isPoppingHistoryRef.current = true
-      const parsed = parseMuseumHash(window.location.hash, COFFEE_EXHIBITS)
+      const currentCatalog = catalogRef.current
+      const parsed = parseMuseumHash(window.location.hash, currentCatalog)
       setActiveView(parsed.view)
       if (parsed.view === 'studio') {
         setStudioMounted(true)
         if (parsed.brewCoffeeId) {
-          const match = COFFEE_EXHIBITS.find((c) => c.id === parsed.brewCoffeeId)
+          const match = currentCatalog.find((c) => c.id === parsed.brewCoffeeId)
           if (match) {
             setActiveBrewCoffee(match)
             setHasActiveBrew(true)
@@ -266,7 +326,7 @@ export default function App() {
       }
       if (parsed.view === 'gallery') {
         const match = parsed.exhibitId
-          ? COFFEE_EXHIBITS.find((c) => c.id === parsed.exhibitId) ?? null
+          ? currentCatalog.find((c) => c.id === parsed.exhibitId) ?? null
           : null
         setInspectedCoffee(match)
       } else {
@@ -452,6 +512,7 @@ export default function App() {
           >
             {activeView === 'curator' && (
               <FlavorCurator
+                exhibits={catalog}
                 preference={preference}
                 onChangePreference={setPreference}
                 onSelectInspect={handleInspectFromCurator}
@@ -555,13 +616,17 @@ export default function App() {
           </button>
         )}
 
-      <QuickFinder
-        open={quickFinderOpen}
-        onClose={() => setQuickFinderOpen(false)}
-        onNavigateView={handleNavigate}
-        onInspectCoffee={handleInspectFromCurator}
-        onStartBrew={(c) => handleStartBrew(c, 1, 'standard')}
-      />
+      {quickFinderOpen && (
+        <Suspense fallback={null}>
+          <QuickFinder
+            open={quickFinderOpen}
+            onClose={() => setQuickFinderOpen(false)}
+            onNavigateView={handleNavigate}
+            onInspectCoffee={handleInspectFromCurator}
+            onStartBrew={(c) => handleStartBrew(c, 1, 'standard')}
+          />
+        </Suspense>
+      )}
 
       <footer className="museum-footer">
         <div className="museum-footer-inner">
