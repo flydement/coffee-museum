@@ -151,7 +151,7 @@ export function setCafeAmbience(enabled: boolean): boolean {
 
     // Subtle occasional vinyl/hearth warmth pop
     const crackleTimer = window.setInterval(() => {
-      if (!sharedCtx || sharedCtx.state !== 'running') return
+      if (globalSoundMuted || !sharedCtx || sharedCtx.state !== 'running') return
       if (Math.random() > 0.55) return
       const now = sharedCtx.currentTime
       const osc = sharedCtx.createOscillator()
@@ -178,6 +178,7 @@ export function setCafeAmbience(enabled: boolean): boolean {
  * Gracefully no-ops when unsupported by the runtime.
  */
 export function speakBrewPrompt(text: string) {
+  if (globalSoundMuted) return
   try {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
     window.speechSynthesis.cancel()
