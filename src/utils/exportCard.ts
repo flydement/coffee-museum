@@ -313,30 +313,56 @@ export function renderPostcardDataUrl(
     })
   }
 
+  const drawFittedCenteredText = (
+    text: string,
+    y: number,
+    baseSize: number,
+    minSize: number,
+    buildFont: (size: number) => string
+  ) => {
+    let size = baseSize
+    ctx.font = buildFont(size)
+    while (ctx.measureText(text).width > width - 176 && size > minSize) {
+      size -= 2
+      ctx.font = buildFont(size)
+    }
+    ctx.fillText(text, cx, y, width - 176)
+  }
+
   // Coffee Title with automatic fit to avoid overflowing antique frame
   ctx.textAlign = 'center'
   ctx.fillStyle = colors.title
-  let titleFontSize = 40
-  ctx.font = `700 ${titleFontSize}px "Noto Serif SC", Georgia, serif`
-  while (ctx.measureText(record.coffeeName).width > width - 176 && titleFontSize > 26) {
-    titleFontSize -= 2
-    ctx.font = `700 ${titleFontSize}px "Noto Serif SC", Georgia, serif`
-  }
-  ctx.fillText(record.coffeeName, cx, 518)
+  drawFittedCenteredText(
+    record.coffeeName,
+    518,
+    40,
+    26,
+    (size) => `700 ${size}px "Noto Serif SC", Georgia, serif`
+  )
 
   ctx.fillStyle = colors.subtitle
-  ctx.font = 'italic 500 23px "Cormorant Garamond", Georgia, serif'
   const presetName = record.tastePreset ? PRESET_LABEL_MAP[record.tastePreset] : null
   const subtitleLine = presetName
     ? `${record.englishName}  ·  ${presetName}`
     : record.englishName
-  ctx.fillText(subtitleLine, cx, 556)
+  drawFittedCenteredText(
+    subtitleLine,
+    556,
+    23,
+    16,
+    (size) => `italic 500 ${size}px "Cormorant Garamond", Georgia, serif`
+  )
 
   // Flavor notes tags
   const notesText = record.flavorNotes.join('  ·  ')
   ctx.fillStyle = colors.notes
-  ctx.font = '500 20px "Noto Sans SC", sans-serif'
-  ctx.fillText(notesText, cx, 606)
+  drawFittedCenteredText(
+    notesText,
+    606,
+    20,
+    15,
+    (size) => `500 ${size}px "Noto Sans SC", sans-serif`
+  )
 
   // Brew parameter box
   ctx.fillStyle = colors.boxBg
@@ -466,14 +492,38 @@ export function renderPostcardDataUrl(
   return canvas.toDataURL('image/png')
 }
 
+function triggerAnchorDownload(href: string, filename: string, revokeAfter = false) {
+  const link = document.createElement('a')
+  link.download = filename
+  link.href = href
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  if (revokeAfter) {
+    window.setTimeout(() => URL.revokeObjectURL(href), 1500)
+  }
+}
+
 export function downloadTastingPostcard(
   record: SavedBrewRecord,
   theme: PostcardTheme = 'parchment'
 ) {
   const dataUrl = renderPostcardDataUrl(record, theme)
   if (!dataUrl) return
-  const link = document.createElement('a')
-  link.download = `咖啡博物馆-${record.exhibitNo}-${record.catalogNumber}-${theme}.png`
-  link.href = dataUrl
-  link.click()
+  const filename = `咖啡博物馆-${record.exhibitNo}-${record.catalogNumber}-${theme}.png`
+  try {
+    const [header, base64] = dataUrl.split(',')
+    const mimeMatch = header?.match(/:(.*?);/)
+    const mime = mimeMatch ? mimeMatch[1] : 'image/png'
+    const binary = atob(base64)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i)
+    }
+    const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }))
+    triggerAnchorDownload(blobUrl, filename, true)
+  } catch {
+    triggerAnchorDownload(dataUrl, filename, false)
+  }
 }

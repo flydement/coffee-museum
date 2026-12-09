@@ -15,6 +15,8 @@ import {
 interface HeaderProps {
   activeView: AppView
   onNavigate: (view: AppView) => void
+  onPrefetchView?: (view: AppView) => void
+  onPrefetchQuickFinder?: () => void
   archiveCount: number
   hasActiveBrew: boolean
   theme: MuseumTheme
@@ -37,6 +39,8 @@ const NAV_ITEMS: { id: AppView; label: string; shortLabel: string }[] = [
 export function Header({
   activeView,
   onNavigate,
+  onPrefetchView,
+  onPrefetchQuickFinder,
   archiveCount,
   hasActiveBrew,
   theme,
@@ -89,6 +93,8 @@ export function Header({
                 type="button"
                 aria-current={activeView === item.id ? 'page' : undefined}
                 className={`nav-tab ${activeView === item.id ? 'active' : ''}`}
+                onMouseEnter={() => onPrefetchView?.(item.id)}
+                onFocus={() => onPrefetchView?.(item.id)}
                 onClick={() => onNavigate(item.id)}
               >
                 {renderIcon(item.id)}
@@ -108,6 +114,8 @@ export function Header({
               id="header-search-btn"
               type="button"
               className="icon-pill-btn header-icon-only-btn"
+              onMouseEnter={() => onPrefetchQuickFinder?.()}
+              onFocus={() => onPrefetchQuickFinder?.()}
               onClick={onOpenQuickFinder}
               aria-label="打开全馆速查检索台（快捷键 Ctrl+K 或 Command+K）"
               title="全馆速查检索（⌘K / Ctrl+K）"
@@ -166,6 +174,8 @@ export function Header({
             type="button"
             aria-current={activeView === item.id ? 'page' : undefined}
             className={`mobile-dock-btn ${activeView === item.id ? 'active' : ''}`}
+            onTouchStart={() => onPrefetchView?.(item.id)}
+            onFocus={() => onPrefetchView?.(item.id)}
             onClick={() => onNavigate(item.id)}
           >
             <span className="mobile-dock-icon-wrap">

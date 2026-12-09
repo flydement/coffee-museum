@@ -65,6 +65,21 @@ const COFFEE_BELT_SUMMARIES: BeltSummary[] = [
   },
 ]
 
+const BELT_CONTINENTS_MAP: Record<Exclude<BeltFilterId, 'all'>, Set<OriginRegion['continent']>> = {
+  africa: new Set(['非洲']),
+  americas: new Set(['中美洲与加勒比', '南美洲']),
+  'asia-pacific': new Set(['亚洲', '太平洋与大洋洲', '欧洲与地中海']),
+}
+
+const COFFEE_BY_ID_MAP = new Map<string, CoffeeExhibit>(
+  COFFEE_EXHIBITS.map((coffee) => [coffee.id, coffee])
+)
+
+const WHEEL_SEARCH_INDEX = COFFEE_EXHIBITS.map((coffee) => ({
+  coffee,
+  searchText: `${coffee.flavorNotes.join(' ')} ${coffee.moodTags.join(' ')} ${coffee.name}`,
+}))
+
 interface CoffeeAtlasProps {
   onInspect: (coffee: CoffeeExhibit) => void
   onStartBrew: (coffee: CoffeeExhibit) => void
@@ -134,8 +149,7 @@ export function CoffeeAtlas({
 
   const matchesBelt = (origin: OriginRegion, filter: BeltFilterId): boolean => {
     if (filter === 'all') return true
-    const belt = COFFEE_BELT_SUMMARIES.find((b) => b.id === filter)
-    return belt ? belt.continents.includes(origin.continent) : true
+    return BELT_CONTINENTS_MAP[filter].has(origin.continent)
   }
 
   const filteredOrigins = useMemo(
@@ -186,7 +200,7 @@ export function CoffeeAtlas({
   )
 
   const practiceExhibit = useMemo(
-    () => COFFEE_EXHIBITS.find((c) => c.id === activeTroubleshoot.practiceExhibitId),
+    () => COFFEE_BY_ID_MAP.get(activeTroubleshoot.practiceExhibitId),
     [activeTroubleshoot]
   )
 
@@ -196,10 +210,9 @@ export function CoffeeAtlas({
   )
 
   const wheelExhibits = useMemo(() => {
-    return COFFEE_EXHIBITS.filter((c) => {
-      const text = `${c.flavorNotes.join(' ')} ${c.moodTags.join(' ')} ${c.name}`
-      return activeWheelFamily.matchKeywords.some((kw) => text.includes(kw))
-    })
+    return WHEEL_SEARCH_INDEX.filter(({ searchText }) =>
+      activeWheelFamily.matchKeywords.some((kw) => searchText.includes(kw))
+    ).map(({ coffee }) => coffee)
   }, [activeWheelFamily])
 
   const [copiedCalc, setCopiedCalc] = useState(false)
@@ -219,7 +232,7 @@ export function CoffeeAtlas({
   const calcPracticeExhibits = useMemo(() => {
     const ids = CALC_STYLE_PRACTICE_IDS[calcStyle]
     return ids
-      .map((id) => COFFEE_EXHIBITS.find((c) => c.id === id))
+      .map((id) => COFFEE_BY_ID_MAP.get(id))
       .filter((c): c is CoffeeExhibit => Boolean(c))
   }, [calcStyle])
 

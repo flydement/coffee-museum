@@ -54,6 +54,34 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               返回风味策展台
             </button>
           </div>
+          {this.state.message && (
+            <details
+              style={{
+                marginTop: 18,
+                textAlign: 'left',
+                fontSize: '0.78rem',
+                color: 'var(--espresso-600)',
+              }}
+            >
+              <summary style={{ cursor: 'pointer', userSelect: 'none' }}>
+                查看技术诊断信息
+              </summary>
+              <pre
+                className="mono"
+                style={{
+                  marginTop: 8,
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--paper-warm)',
+                  border: '1px solid var(--border-subtle)',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {this.state.message}
+              </pre>
+            </details>
+          )}
         </section>
       )
     }

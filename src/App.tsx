@@ -18,20 +18,26 @@ import { formatSeconds, setCafeAmbience, setSoundMuted } from './utils/platform'
 import { buildMuseumHash, parseMuseumHash } from './utils/router'
 import { APP_VERSION } from './utils/version'
 
+const loadMuseumGallery = () => import('./components/MuseumGallery')
+const loadBrewStudio = () => import('./components/BrewStudio')
+const loadCoffeeAtlas = () => import('./components/CoffeeAtlas')
+const loadTastingArchive = () => import('./components/TastingArchive')
+const loadQuickFinder = () => import('./components/QuickFinder')
+
 const MuseumGallery = lazy(() =>
-  import('./components/MuseumGallery').then((m) => ({ default: m.MuseumGallery }))
+  loadMuseumGallery().then((m) => ({ default: m.MuseumGallery }))
 )
 const BrewStudio = lazy(() =>
-  import('./components/BrewStudio').then((m) => ({ default: m.BrewStudio }))
+  loadBrewStudio().then((m) => ({ default: m.BrewStudio }))
 )
 const CoffeeAtlas = lazy(() =>
-  import('./components/CoffeeAtlas').then((m) => ({ default: m.CoffeeAtlas }))
+  loadCoffeeAtlas().then((m) => ({ default: m.CoffeeAtlas }))
 )
 const TastingArchive = lazy(() =>
-  import('./components/TastingArchive').then((m) => ({ default: m.TastingArchive }))
+  loadTastingArchive().then((m) => ({ default: m.TastingArchive }))
 )
 const QuickFinder = lazy(() =>
-  import('./components/QuickFinder').then((m) => ({ default: m.QuickFinder }))
+  loadQuickFinder().then((m) => ({ default: m.QuickFinder }))
 )
 
 const ARCHIVE_STORAGE_KEY = 'atelier_coffee_museum_archive_v1'
@@ -381,6 +387,35 @@ export default function App() {
     setSoundMutedState((prev) => !prev)
   }, [])
 
+  const prefetchedChunksRef = useRef<Set<string>>(new Set())
+
+  const handlePrefetchView = useCallback((view: AppView) => {
+    if (view === 'curator' || prefetchedChunksRef.current.has(view)) return
+    prefetchedChunksRef.current.add(view)
+    void loadFullCoffeeCatalog()
+    switch (view) {
+      case 'gallery':
+        void loadMuseumGallery()
+        break
+      case 'studio':
+        void loadBrewStudio()
+        break
+      case 'atlas':
+        void loadCoffeeAtlas()
+        break
+      case 'archive':
+        void loadTastingArchive()
+        break
+    }
+  }, [])
+
+  const handlePrefetchQuickFinder = useCallback(() => {
+    if (prefetchedChunksRef.current.has('quickfinder')) return
+    prefetchedChunksRef.current.add('quickfinder')
+    void loadFullCoffeeCatalog()
+    void loadQuickFinder()
+  }, [])
+
   const handleNavigate = useCallback((view: AppView, nextAtlasSection?: AtlasSection) => {
     setActiveView(view)
     if (view === 'studio') setStudioMounted(true)
@@ -483,6 +518,8 @@ export default function App() {
       <Header
         activeView={activeView}
         onNavigate={(view) => handleNavigate(view)}
+        onPrefetchView={handlePrefetchView}
+        onPrefetchQuickFinder={handlePrefetchQuickFinder}
         archiveCount={archive.length}
         hasActiveBrew={hasActiveBrew}
         theme={theme}

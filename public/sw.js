@@ -1,14 +1,20 @@
-const CACHE_NAME = 'coffee-museum-v6.6'
-const PRECACHE_ASSETS = ['./manifest.webmanifest', './icon.svg']
+const CACHE_NAME = 'coffee-museum-v6.7'
+const PRECACHE_ASSETS = [
+  './manifest.webmanifest',
+  './icon.svg',
+  './images/coffee-museum-hero.jpg',
+]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
       Promise.all(
         PRECACHE_ASSETS.map((url) =>
-          fetch(url, { cache: 'reload' }).then((res) => {
-            if (res.ok) return cache.put(url, res)
-          })
+          fetch(url, { cache: 'reload' })
+            .then((res) => {
+              if (res.ok) return cache.put(url, res)
+            })
+            .catch(() => undefined)
         )
       )
     )
@@ -53,7 +59,7 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Hashed Vite assets (/assets/*) are immutable; other static files use network-first fallback
+  // Hashed Vite assets (/assets/*) are immutable -> cache-first
   if (url.pathname.includes('/assets/')) {
     event.respondWith(
       caches.match(event.request).then(
@@ -67,6 +73,30 @@ self.addEventListener('fetch', (event) => {
             return response
           })
       )
+    )
+    return
+  }
+
+  // Exhibition & hero images (/images/*) -> stale-while-revalidate for instant repeat/offline paint
+  if (url.pathname.includes('/images/')) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        const networkFetch = fetch(event.request)
+          .then((response) => {
+            if (response && response.status === 200) {
+              const copy = response.clone()
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy))
+            }
+            return response
+          })
+          .catch(() => cached)
+
+        if (cached) {
+          event.waitUntil(networkFetch)
+          return cached
+        }
+        return networkFetch
+      })
     )
     return
   }
