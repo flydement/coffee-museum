@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   CORE_COFFEE_EXHIBITS,
@@ -220,19 +220,25 @@ export function FlavorCurator({
   }, [blindBoxOpen])
 
   const activeEquipment: EquipmentFilterId = preference.equipment ?? 'all'
+  const deferredPreference = useDeferredValue(preference)
+  const exhibitsById = useMemo(
+    () => new Map<string, CoffeeExhibit>(exhibits.map((c) => [c.id, c])),
+    [exhibits]
+  )
 
   const rankedExhibits = useMemo(() => {
+    const deferredEquip: EquipmentFilterId = deferredPreference.equipment ?? 'all'
     const pool =
-      activeEquipment !== 'all'
-        ? exhibits.filter((c) => matchesEquipmentFilter(c, activeEquipment))
+      deferredEquip !== 'all'
+        ? exhibits.filter((c) => matchesEquipmentFilter(c, deferredEquip))
         : exhibits
     return pool
       .map((coffee) => ({
         coffee,
-        match: scoreExhibitMatch(coffee, preference),
+        match: scoreExhibitMatch(coffee, deferredPreference),
       }))
       .sort((a, b) => b.match - a.match)
-  }, [activeEquipment, exhibits, preference])
+  }, [deferredPreference, exhibits])
 
   const updatePrefManual = (next: FlavorPreference) => {
     setActiveScenarioId(null)
@@ -362,7 +368,7 @@ export function FlavorCurator({
                 { id: 'costa-rica-french-press', label: '法压壶懒人泡' },
                 { id: 'saigon-ca-phe-sua-da', label: '西贡冰炼乳' },
               ].map((starter) => {
-                const target = exhibits.find((c) => c.id === starter.id)
+                const target = exhibitsById.get(starter.id)
                 if (!target) return null
                 return (
                   <button

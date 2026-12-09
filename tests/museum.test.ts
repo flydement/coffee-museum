@@ -9,6 +9,13 @@ import {
   ROAST_STAGES,
 } from '../src/data/atlas.ts'
 import {
+  CORE_COFFEE_EXHIBITS,
+  getCachedFullCatalog,
+  loadExhibitExtras,
+  loadFullCoffeeCatalog,
+} from '../src/data/catalogLoader.ts'
+import { TOTAL_CATALOG_COUNT } from '../src/data/coffeesCore.ts'
+import {
   COFFEE_EXHIBITS,
   CURATOR_SCENARIOS,
   MOOD_FLAVOR_OPTIONS,
@@ -763,6 +770,22 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
       release()
       release()
     })
+  })
+
+  it('hydrates full 150-exhibit catalog and extras cleanly via catalogLoader', async () => {
+    assert.equal(TOTAL_CATALOG_COUNT, 150)
+    assert.equal(CORE_COFFEE_EXHIBITS.length, 60)
+    const coreMethods = new Set(CORE_COFFEE_EXHIBITS.map((c) => c.method))
+    assert.equal(coreMethods.size, 14)
+
+    const full = await loadFullCoffeeCatalog()
+    assert.equal(full.length, 150)
+    assert.equal(getCachedFullCatalog().length, 150)
+    assert.equal(full[0].id, COFFEE_EXHIBITS[0].id)
+    assert.equal(full[149].id, COFFEE_EXHIBITS[149].id)
+
+    const extras = await loadExhibitExtras()
+    assert.equal(Object.keys(extras).length, 150)
   })
 })
 

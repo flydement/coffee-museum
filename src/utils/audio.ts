@@ -2,6 +2,7 @@
 
 let sharedCtx: AudioContext | null = null
 let globalSoundMuted = false
+let ambienceStopTimer: number | null = null
 let ambienceNodes: {
   source: AudioBufferSourceNode
   highpass: BiquadFilterNode
@@ -33,6 +34,18 @@ function getAudioContext(): AudioContext | null {
   return sharedCtx
 }
 
+function teardownAmbienceNodes(nodes: NonNullable<typeof ambienceNodes>) {
+  try {
+    nodes.source.stop()
+    nodes.source.disconnect()
+    nodes.highpass.disconnect()
+    nodes.lowpass.disconnect()
+    nodes.gain.disconnect()
+  } catch {
+    // ignore already stopped/disconnected nodes
+  }
+}
+
 export function playGentleChime(
   type: 'step' | 'complete' | 'tick' | 'countdown' = 'step'
 ) {
@@ -52,6 +65,10 @@ export function playGentleChime(
       gain.gain.exponentialRampToValueAtTime(0.0001, now + (type === 'countdown' ? 0.13 : 0.08))
       osc.connect(gain)
       gain.connect(ctx.destination)
+      osc.onended = () => {
+        osc.disconnect()
+        gain.disconnect()
+      }
       osc.start(now)
       osc.stop(now + (type === 'countdown' ? 0.14 : 0.09))
       return
@@ -72,6 +89,10 @@ export function playGentleChime(
 
       osc.connect(gain)
       gain.connect(ctx.destination)
+      osc.onended = () => {
+        osc.disconnect()
+        gain.disconnect()
+      }
 
       osc.start(now + idx * 0.14)
       osc.stop(now + idx * 0.14 + 0.62)
@@ -89,29 +110,31 @@ export function setCafeAmbience(enabled: boolean): boolean {
   try {
     if (!enabled) {
       if (ambienceNodes) {
-        const { source, highpass, lowpass, gain, crackleTimer } = ambienceNodes
-        window.clearInterval(crackleTimer)
+        const dyingNodes = ambienceNodes
+        ambienceNodes = null
+        window.clearInterval(dyingNodes.crackleTimer)
         const ctx = sharedCtx
         if (ctx) {
-          gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.25)
-          window.setTimeout(() => {
-            try {
-              source.stop()
-              source.disconnect()
-              highpass.disconnect()
-              lowpass.disconnect()
-              gain.disconnect()
-            } catch {
-              // ignore
-            }
+          dyingNodes.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.25)
+          if (ambienceStopTimer !== null) {
+            window.clearTimeout(ambienceStopTimer)
+          }
+          ambienceStopTimer = window.setTimeout(() => {
+            ambienceStopTimer = null
+            teardownAmbienceNodes(dyingNodes)
           }, 400)
+        } else {
+          teardownAmbienceNodes(dyingNodes)
         }
-        ambienceNodes = null
       }
       return false
     }
 
     if (ambienceNodes) return true
+    if (ambienceStopTimer !== null) {
+      window.clearTimeout(ambienceStopTimer)
+      ambienceStopTimer = null
+    }
     const ctx = getAudioContext()
     if (!ctx) return false
 
@@ -162,6 +185,10 @@ export function setCafeAmbience(enabled: boolean): boolean {
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.025)
       osc.connect(g)
       g.connect(sharedCtx.destination)
+      osc.onended = () => {
+        osc.disconnect()
+        g.disconnect()
+      }
       osc.start(now)
       osc.stop(now + 0.03)
     }, 650)

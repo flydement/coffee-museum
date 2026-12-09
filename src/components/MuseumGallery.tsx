@@ -56,6 +56,70 @@ type SortOption = 'default' | 'acidity' | 'sweetness' | 'body' | 'aroma'
 
 const GALLERY_PAGE_SIZE = 24
 
+const GALLERY_COFFEE_BY_ID = new Map<string, CoffeeExhibit>(
+  COFFEE_EXHIBITS.map((coffee) => [coffee.id, coffee])
+)
+
+const STATIC_CATEGORY_COUNTS: Record<'全部' | DrinkCategory, number> = (() => {
+  const counts: Record<'全部' | DrinkCategory, number> = {
+    全部: COFFEE_EXHIBITS.length,
+    手冲黑咖: 0,
+    意式奶咖: 0,
+    冰爽特调: 0,
+    复古器具: 0,
+  }
+  for (const c of COFFEE_EXHIBITS) {
+    counts[c.category] += 1
+  }
+  return counts
+})()
+
+const STATIC_EQUIPMENT_COUNTS: Record<EquipmentFilterId, number> = (() => {
+  const counts: Record<EquipmentFilterId, number> = {
+    all: COFFEE_EXHIBITS.length,
+    pourover: 0,
+    'espresso-machine': 0,
+    phin: 0,
+    frenchpress: 0,
+    'cold-bar': 0,
+    moka: 0,
+    syphon: 0,
+    clever: 0,
+    aeropress: 0,
+    turkish: 0,
+  }
+  for (const c of COFFEE_EXHIBITS) {
+    counts[getEquipmentGroupForMethod(c.method).id] += 1
+  }
+  return counts
+})()
+
+const GALLERY_SEARCH_INDEX = COFFEE_EXHIBITS.map((coffee) => {
+  const equipGroup = getEquipmentGroupForMethod(coffee.method)
+  const searchBlob = [
+    coffee.name,
+    coffee.englishName,
+    coffee.exhibitNo,
+    coffee.origin,
+    coffee.process,
+    coffee.subtitle,
+    coffee.roast,
+    coffee.category,
+    coffee.methodLabel,
+    equipGroup.label,
+    ...coffee.flavorNotes,
+    ...equipGroup.keywords,
+  ]
+    .join(' ')
+    .toLowerCase()
+  return { coffee, equipGroup, searchBlob }
+})
+
+function scrollPageToTop() {
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+}
+
 export function MuseumGallery({
   inspectedCoffee,
   onInspect,
@@ -107,72 +171,28 @@ export function MuseumGallery({
     return acquireModalScrollLock()
   }, [showCompareModal])
 
-  const categoryCounts = useMemo(() => {
-    const counts: Record<'全部' | DrinkCategory, number> = {
-      全部: COFFEE_EXHIBITS.length,
-      手冲黑咖: 0,
-      意式奶咖: 0,
-      冰爽特调: 0,
-      复古器具: 0,
-    }
-    COFFEE_EXHIBITS.forEach((c) => {
-      counts[c.category] += 1
-    })
-    return counts
-  }, [])
-
-  const equipmentCounts = useMemo(() => {
-    const counts: Record<EquipmentFilterId, number> = {
-      all: COFFEE_EXHIBITS.length,
-      pourover: 0,
-      'espresso-machine': 0,
-      phin: 0,
-      frenchpress: 0,
-      'cold-bar': 0,
-      moka: 0,
-      syphon: 0,
-      clever: 0,
-      aeropress: 0,
-      turkish: 0,
-    }
-    COFFEE_EXHIBITS.forEach((c) => {
-      const group = getEquipmentGroupForMethod(c.method)
-      counts[group.id] += 1
-    })
-    return counts
-  }, [])
+  const categoryCounts = STATIC_CATEGORY_COUNTS
+  const equipmentCounts = STATIC_EQUIPMENT_COUNTS
 
   const filtered = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase()
-    const list = COFFEE_EXHIBITS.filter((c) => {
-      if (category !== '全部' && c.category !== category) return false
-      if (!matchesEquipmentFilter(c, equipmentFilter)) return false
-      if (onlyWishlist && !wishlistIds.has(c.id)) return false
-      if (tempFilter !== 'all' && c.temperature !== tempFilter) return false
-      if (difficultyFilter !== 'all' && c.recipe.difficulty !== difficultyFilter) return false
-      if (roastFilter === 'light' && c.roastValue > 2) return false
-      if (roastFilter === 'medium' && c.roastValue !== 3) return false
-      if (roastFilter === 'dark' && c.roastValue < 4) return false
-      if (!q) return true
-      const equipGroup = getEquipmentGroupForMethod(c.method)
-      return (
-        c.name.toLowerCase().includes(q) ||
-        c.englishName.toLowerCase().includes(q) ||
-        c.exhibitNo.toLowerCase().includes(q) ||
-        c.origin.toLowerCase().includes(q) ||
-        c.process.toLowerCase().includes(q) ||
-        c.subtitle.toLowerCase().includes(q) ||
-        c.roast.toLowerCase().includes(q) ||
-        c.category.toLowerCase().includes(q) ||
-        c.flavorNotes.some((n) => n.toLowerCase().includes(q)) ||
-        c.methodLabel.toLowerCase().includes(q) ||
-        equipGroup.label.toLowerCase().includes(q) ||
-        equipGroup.keywords.some((kw) => kw.toLowerCase().includes(q))
-      )
-    })
+    const list: CoffeeExhibit[] = []
+    for (const entry of GALLERY_SEARCH_INDEX) {
+      const c = entry.coffee
+      if (category !== '全部' && c.category !== category) continue
+      if (!matchesEquipmentFilter(c, equipmentFilter)) continue
+      if (onlyWishlist && !wishlistIds.has(c.id)) continue
+      if (tempFilter !== 'all' && c.temperature !== tempFilter) continue
+      if (difficultyFilter !== 'all' && c.recipe.difficulty !== difficultyFilter) continue
+      if (roastFilter === 'light' && c.roastValue > 2) continue
+      if (roastFilter === 'medium' && c.roastValue !== 3) continue
+      if (roastFilter === 'dark' && c.roastValue < 4) continue
+      if (q && !entry.searchBlob.includes(q)) continue
+      list.push(c)
+    }
 
     if (sortBy === 'default') return list
-    return [...list].sort((a, b) => b.flavorProfile[sortBy] - a.flavorProfile[sortBy])
+    return list.sort((a, b) => b.flavorProfile[sortBy] - a.flavorProfile[sortBy])
   }, [
     category,
     deferredSearch,
@@ -224,7 +244,7 @@ export function MuseumGallery({
   const comparePair = useMemo(
     () =>
       compareIds
-        .map((id) => COFFEE_EXHIBITS.find((c) => c.id === id))
+        .map((id) => GALLERY_COFFEE_BY_ID.get(id))
         .filter((c): c is CoffeeExhibit => Boolean(c)),
     [compareIds]
   )
@@ -646,7 +666,7 @@ export function MuseumGallery({
                 className="btn btn-ghost btn-sm"
                 onClick={() => {
                   setVisibleCount(GALLERY_PAGE_SIZE)
-                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                  scrollPageToTop()
                 }}
               >
                 ↑ 收起至前 {GALLERY_PAGE_SIZE} 款并回到顶部
@@ -723,7 +743,7 @@ export function MuseumGallery({
             type="button"
             className={`back-to-top-fab ${comparePair.length > 0 ? 'above-compare' : ''}`}
             aria-label="返回展厅顶部"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            onClick={scrollPageToTop}
           >
             ↑ 顶部
           </button>,

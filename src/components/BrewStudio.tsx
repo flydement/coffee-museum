@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { COFFEE_EXHIBITS } from '../data/coffees'
 import { EXHIBIT_EXTRAS } from '../data/exhibitExtras'
 import type {
@@ -62,6 +62,24 @@ const QUICK_TASTING_CHIPS = [
   '下次略调细研磨',
   '下次微降 2°C 水温',
 ]
+
+const STUDIO_COFFEE_BY_ID = new Map<string, CoffeeExhibit>(
+  COFFEE_EXHIBITS.map((coffee) => [coffee.id, coffee])
+)
+
+const GROUPED_STUDIO_EXHIBITS: { label: string; items: CoffeeExhibit[] }[] = (() => {
+  const groups: { label: string; items: CoffeeExhibit[] }[] = [
+    { label: '手冲黑咖', items: [] },
+    { label: '意式奶咖', items: [] },
+    { label: '冰爽特调', items: [] },
+    { label: '复古器具', items: [] },
+  ]
+  for (const item of COFFEE_EXHIBITS) {
+    const target = groups.find((g) => g.label === item.category)
+    if (target) target.items.push(item)
+  }
+  return groups
+})()
 
 interface BrewStudioProps {
   coffee: CoffeeExhibit
@@ -185,6 +203,7 @@ export function BrewStudio({
     if (stepDeadlineMsRef.current !== null) {
       stepDeadlineMsRef.current = Date.now() + next * 1000
     }
+    triggerHaptic('tick')
     setRemainingSec(next)
   }, [])
 
@@ -239,6 +258,7 @@ export function BrewStudio({
 
   const toggleOrRestartTimer = useCallback(() => {
     if (currentStep.durationSec <= 0) return
+    triggerHaptic('tick')
     if (remainingRef.current <= 0) {
       remainingRef.current = currentStep.durationSec
       stepDeadlineMsRef.current = Date.now() + currentStep.durationSec * 1000
@@ -574,6 +594,8 @@ export function BrewStudio({
     setSavedRecord(record)
   }
 
+  const deferredTastingNote = useDeferredValue(tastingNote)
+
   const previewRecord = useMemo<SavedBrewRecord>(() => {
     if (savedRecord) return savedRecord
     return {
@@ -592,7 +614,7 @@ export function BrewStudio({
       milkMl: scaled.milkMl,
       waterTempC: scaled.waterTempC,
       rating,
-      tastingNote,
+      tastingNote: deferredTastingNote,
       brewedAt: completedAt,
       flavorNotes: coffee.flavorNotes,
       flavorProfile: coffee.flavorProfile,
@@ -602,6 +624,7 @@ export function BrewStudio({
     coffee,
     completedAt,
     currentYear,
+    deferredTastingNote,
     existingCount,
     rating,
     savedRecord,
@@ -611,7 +634,6 @@ export function BrewStudio({
     scaled.waterTempC,
     servings,
     tastePreset,
-    tastingNote,
   ])
 
   const postcardPreviewUrl = useMemo(() => {
@@ -620,20 +642,6 @@ export function BrewStudio({
   }, [isComplete, postcardTheme, previewRecord])
 
   const coffeeExtra = EXHIBIT_EXTRAS[coffee.id]
-
-  const groupedStudioExhibits = useMemo(() => {
-    const groups: { label: string; items: CoffeeExhibit[] }[] = [
-      { label: '手冲黑咖', items: [] },
-      { label: '意式奶咖', items: [] },
-      { label: '冰爽特调', items: [] },
-      { label: '复古器具', items: [] },
-    ]
-    for (const item of COFFEE_EXHIBITS) {
-      const target = groups.find((g) => g.label === item.category)
-      if (target) target.items.push(item)
-    }
-    return groups
-  }, [])
 
   return (
     <div className="view-enter">
@@ -653,11 +661,11 @@ export function BrewStudio({
               aria-label="切换冲煮咖啡"
               value={coffee.id}
               onChange={(e) => {
-                const found = COFFEE_EXHIBITS.find((c) => c.id === e.target.value)
+                const found = STUDIO_COFFEE_BY_ID.get(e.target.value)
                 if (found) onChangeCoffee(found)
               }}
             >
-              {groupedStudioExhibits.map((group) => (
+              {GROUPED_STUDIO_EXHIBITS.map((group) => (
                 <optgroup key={group.label} label={`${group.label}（${group.items.length} 款）`}>
                   {group.items.map((c) => (
                     <option key={c.id} value={c.id}>

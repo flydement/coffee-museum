@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { COFFEE_EXHIBITS } from '../data/coffees'
 import type {
@@ -43,6 +43,22 @@ interface TastingArchiveProps {
     tastePreset?: TasteCustomizePreset
   ) => void
   onGoCurator: () => void
+}
+
+const ARCHIVE_COFFEE_BY_ID = new Map<string, CoffeeExhibit>(
+  COFFEE_EXHIBITS.map((coffee) => [coffee.id, coffee])
+)
+
+function downloadBlobFile(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
 }
 
 export function TastingArchive({
@@ -98,8 +114,10 @@ export function TastingArchive({
     }
   }, [records])
 
+  const deferredArchiveSearch = useDeferredValue(archiveSearch)
+
   const filteredRecords = useMemo(() => {
-    const q = archiveSearch.trim().toLowerCase()
+    const q = deferredArchiveSearch.trim().toLowerCase()
     return records.filter((rec) => {
       if (onlyFiveStar && rec.rating < 5) return false
       if (!q) return true
@@ -110,7 +128,7 @@ export function TastingArchive({
         rec.tastingNote.toLowerCase().includes(q)
       )
     })
-  }, [archiveSearch, onlyFiveStar, records])
+  }, [deferredArchiveSearch, onlyFiveStar, records])
 
   const startEdit = (rec: SavedBrewRecord) => {
     setConfirmDeleteId(null)
@@ -125,10 +143,7 @@ export function TastingArchive({
     setBackupNotice('已更新品鉴星级与手记')
   }
 
-  const coffeeByIdMap = useMemo(
-    () => new Map<string, CoffeeExhibit>(COFFEE_EXHIBITS.map((c) => [c.id, c])),
-    []
-  )
+  const coffeeByIdMap = ARCHIVE_COFFEE_BY_ID
 
   const unlockedIdSet = useMemo(
     () => new Set(records.map((r) => r.coffeeId)),
@@ -220,12 +235,7 @@ export function TastingArchive({
     const blob = new Blob([JSON.stringify(records, null, 2)], {
       type: 'application/json',
     })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `拾光咖啡博物馆-馆藏备份-${new Date().toISOString().slice(0, 10)}.json`
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadBlobFile(blob, `拾光咖啡博物馆-馆藏备份-${new Date().toISOString().slice(0, 10)}.json`)
     setBackupNotice('已导出馆藏备份 JSON 文件')
   }
 
@@ -234,12 +244,7 @@ export function TastingArchive({
     const blob = new Blob([csv], {
       type: 'text/csv;charset=utf-8',
     })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `拾光咖啡博物馆-品鉴记录-${new Date().toISOString().slice(0, 10)}.csv`
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadBlobFile(blob, `拾光咖啡博物馆-品鉴记录-${new Date().toISOString().slice(0, 10)}.csv`)
     setBackupNotice('已导出品鉴记录 CSV 表格（可直接用 Excel / Numbers / Notion 打开）')
   }
 
@@ -247,6 +252,10 @@ export function TastingArchive({
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
+    reader.onerror = () => {
+      setBackupNotice('读取备份文件失败，请检查文件权限后重试')
+      e.target.value = ''
+    }
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result))
