@@ -24,6 +24,17 @@ function safeDecodeURIComponent(value: string): string {
   }
 }
 
+const exhibitIdSetCache = new WeakMap<readonly CoffeeExhibit[], Set<string>>()
+
+function getExhibitIdSet(exhibits: readonly CoffeeExhibit[]): Set<string> {
+  let idSet = exhibitIdSetCache.get(exhibits)
+  if (!idSet) {
+    idSet = new Set(exhibits.map((item) => item.id))
+    exhibitIdSetCache.set(exhibits, idSet)
+  }
+  return idSet
+}
+
 export function parseMuseumHash(
   rawHash: string,
   exhibits: readonly CoffeeExhibit[]
@@ -35,8 +46,7 @@ export function parseMuseumHash(
   const head = safeDecodeURIComponent(headRaw || '').toLowerCase()
   const param = paramRaw ? safeDecodeURIComponent(paramRaw).trim() : undefined
 
-  const hasExhibit = (id?: string) =>
-    Boolean(id && exhibits.some((item) => item.id === id))
+  const hasExhibit = (id?: string) => Boolean(id && getExhibitIdSet(exhibits).has(id))
 
   if (head === 'exhibit') {
     return hasExhibit(param)

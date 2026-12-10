@@ -12,6 +12,17 @@ const VALID_TASTE_PRESETS = new Set<TasteCustomizePreset>([
   'bold',
 ])
 
+const exhibitsByIdCache = new WeakMap<readonly CoffeeExhibit[], Map<string, CoffeeExhibit>>()
+
+function getExhibitIndex(exhibits: readonly CoffeeExhibit[]): Map<string, CoffeeExhibit> {
+  let map = exhibitsByIdCache.get(exhibits)
+  if (!map) {
+    map = new Map(exhibits.map((c) => [c.id, c]))
+    exhibitsByIdCache.set(exhibits, map)
+  }
+  return map
+}
+
 export function sanitizeImportedRecord(
   raw: unknown,
   exhibits: readonly CoffeeExhibit[]
@@ -22,7 +33,7 @@ export function sanitizeImportedRecord(
   if (typeof item.coffeeId !== 'string' || !item.coffeeId.trim()) return null
 
   const fallbackCoffee =
-    exhibits.find((c) => c.id === item.coffeeId) ?? exhibits[0]
+    getExhibitIndex(exhibits).get(item.coffeeId.trim()) ?? exhibits[0]
   if (!fallbackCoffee) return null
 
   const clampAxis = (v: unknown, def: number) =>
@@ -132,7 +143,12 @@ export function sanitizeImportedRecord(
 }
 
 function escapeCsvCell(value: string | number | undefined): string {
-  const str = value === undefined ? '' : String(value)
+  if (value === undefined) return ''
+  let str = String(value)
+  // Prevent Excel / Sheets formula injection on leading =, +, -, @ in user-authored strings
+  if (typeof value === 'string' && /^[=+\-@]/.test(str)) {
+    str = `'${str}`
+  }
   if (/[",\r\n]/.test(str)) {
     return `"${str.replaceAll('"', '""')}"`
   }

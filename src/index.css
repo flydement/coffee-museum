@@ -152,6 +152,7 @@ button {
   cursor: pointer;
 }
 
+a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
@@ -159,6 +160,27 @@ textarea:focus-visible,
 [role='button']:not(.wheel-slice):not(.atlas-pin):focus-visible {
   outline: 2px solid var(--brass-500);
   outline-offset: 2px;
+}
+
+.skip-to-content {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 200;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--primary-btn-bg);
+  color: var(--primary-btn-fg);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--shadow-float);
+  transform: translateY(-160%);
+  transition: transform 0.16s ease;
+}
+
+.skip-to-content:focus-visible {
+  transform: translateY(0);
 }
 
 /* Subtle archival grain overlay */
@@ -4188,6 +4210,61 @@ select,
     border-bottom: none;
     padding: 20px 18px calc(22px + env(safe-area-inset-bottom, 0px));
     animation: mobileSheetSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* ==================== Print Stylesheet (Recipe Cards & Tasting Archive) ==================== */
+@media print {
+  :root,
+  [data-theme='kissaten'] {
+    --paper-bg: #ffffff;
+    --paper-surface: #ffffff;
+    --paper-inset: #f6f4f0;
+    --paper-warm: #ebe6dd;
+    --espresso-950: #1a120d;
+    --espresso-900: #261b14;
+    --espresso-800: #38281e;
+    --espresso-600: #594639;
+    --border-subtle: rgba(34, 22, 16, 0.2);
+    --border-strong: rgba(34, 22, 16, 0.35);
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #1a120d !important;
+  }
+
+  body::before,
+  .masthead,
+  .mobile-dock,
+  .floating-brew-resume-pill,
+  .back-to-top-fab,
+  .compare-bar,
+  .museum-footer,
+  .hero-carousel-arrow,
+  .hero-carousel-controls {
+    display: none !important;
+  }
+
+  .main-content {
+    max-width: 100%;
+    padding: 0;
+  }
+
+  .gallery-grid .exhibit-card,
+  .archive-grid .exhibit-card {
+    content-visibility: visible;
+    contain-intrinsic-size: auto;
+  }
+
+  .exhibit-card,
+  .stage-card,
+  .coach-card,
+  .stat-plaque,
+  .ceremony-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }
 

@@ -91,6 +91,11 @@ export const MUSEUM_SHORTCUT_ITEMS: MuseumShortcutItem[] = [
   },
 ]
 
+const INDEXED_SHORTCUTS = MUSEUM_SHORTCUT_ITEMS.map((item) => ({
+  item,
+  haystack: `${item.title} ${item.subtitle} ${item.keywords.join(' ')}`.toLowerCase(),
+}))
+
 export interface QuickSearchResult {
   exhibits: CoffeeExhibit[]
   totalExhibits: number
@@ -314,14 +319,14 @@ export function searchMuseumCatalog(
   }
 
   allScored.sort((a, b) => b.score - a.score)
-  const scoredExhibits = allScored.slice(0, limit).map((item) => item.coffee)
+  const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0
+  const scoredExhibits = allScored.slice(0, safeLimit).map((item) => item.coffee)
 
-  const matchedShortcuts = MUSEUM_SHORTCUT_ITEMS.filter((item) => {
-    const haystack = `${item.title} ${item.subtitle} ${item.keywords.join(' ')}`.toLowerCase()
-    return tokenAliases.every(({ aliases }) =>
+  const matchedShortcuts = INDEXED_SHORTCUTS.filter(({ haystack }) =>
+    tokenAliases.every(({ aliases }) =>
       aliases.some((alias) => haystack.includes(alias))
     )
-  })
+  ).map(({ item }) => item)
 
   return {
     exhibits: scoredExhibits,

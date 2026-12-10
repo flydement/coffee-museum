@@ -1,4 +1,4 @@
-import { type CSSProperties, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { EXHIBIT_EXTRAS } from '../data/exhibitExtras'
 import { COFFEE_EXHIBITS } from '../data/coffees'
@@ -120,7 +120,7 @@ function scrollPageToTop() {
   window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
 }
 
-export function MuseumGallery({
+export const MuseumGallery = memo(function MuseumGallery({
   inspectedCoffee,
   onInspect,
   onStartBrew,
@@ -795,7 +795,7 @@ export function MuseumGallery({
         )}
     </div>
   )
-}
+})
 
 function CompareExhibitsModal({
   first,

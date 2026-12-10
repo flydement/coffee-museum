@@ -1,3 +1,4 @@
+import { memo, useId } from 'react'
 import type { BrewStep, CoffeeExhibit } from '../types/coffee'
 
 interface BrewAnimationProps {
@@ -40,13 +41,15 @@ function SteamCurls({ show, y = 62 }: { show?: boolean; y?: number }) {
   )
 }
 
-export function BrewAnimation({
+export const BrewAnimation = memo(function BrewAnimation({
   coffee,
   step,
   prevVisualLevel,
   isRunning,
   stepProgress,
 }: BrewAnimationProps) {
+  const uid = useId().replace(/:/g, '')
+  const clipId = (name: string) => `${uid}-${name}`
   const activePour = Boolean(step.isPouring && (isRunning || stepProgress > 0))
   const startFill = typeof prevVisualLevel === 'number' ? prevVisualLevel : step.visualLevel
   const interpolated =
@@ -64,7 +67,7 @@ export function BrewAnimation({
     return (
       <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="手冲实时动态演示">
         <defs>
-          <clipPath id="v60-server-clip">
+          <clipPath id={clipId('v60-server-clip')}>
             <path d="M114 156 H206 L222 224 C224 233 216 240 206 240 H114 C104 240 96 233 98 224 Z" />
           </clipPath>
         </defs>
@@ -114,7 +117,7 @@ export function BrewAnimation({
           fill="none"
         />
 
-        <g clipPath="url(#v60-server-clip)">
+        <g clipPath={`url(#${clipId('v60-server-clip')})`}>
           <rect
             x="92"
             y={serverLiquidY}
@@ -170,7 +173,7 @@ export function BrewAnimation({
     return (
       <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="Chemex 沙漏手冲实时动态演示">
         <defs>
-          <clipPath id="chemex-lower-clip">
+          <clipPath id={clipId('chemex-lower-clip')}>
             <path d="M138 148 H182 L218 228 C221 235 215 240 207 240 H113 C105 240 99 235 102 228 Z" />
           </clipPath>
         </defs>
@@ -209,7 +212,7 @@ export function BrewAnimation({
         />
 
         {/* Brewed coffee inside lower flask */}
-        <g clipPath="url(#chemex-lower-clip)">
+        <g clipPath={`url(#${clipId('chemex-lower-clip')})`}>
           <rect
             x="96"
             y={lowerFillY}
@@ -245,7 +248,7 @@ export function BrewAnimation({
     return (
       <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="法压壶全浸泡动态演示">
         <defs>
-          <clipPath id="fp-beaker-clip">
+          <clipPath id={clipId('fp-beaker-clip')}>
             <rect x="112" y="96" width="96" height="138" rx="8" />
           </clipPath>
         </defs>
@@ -287,7 +290,7 @@ export function BrewAnimation({
         />
 
         {/* Liquid & immersed grounds */}
-        <g clipPath="url(#fp-beaker-clip)">
+        <g clipPath={`url(#${clipId('fp-beaker-clip')})`}>
           <rect
             x="108"
             y={liquidY}
@@ -366,7 +369,7 @@ export function BrewAnimation({
     return (
       <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="爱乐压气压急冷动态演示">
         <defs>
-          <clipPath id="ap-server-clip">
+          <clipPath id={clipId('ap-server-clip')}>
             <path d="M112 162 H208 L220 228 C221 235 215 240 206 240 H114 C105 240 99 235 100 228 Z" />
           </clipPath>
         </defs>
@@ -388,7 +391,7 @@ export function BrewAnimation({
           fill="none"
         />
 
-        <g clipPath="url(#ap-server-clip)">
+        <g clipPath={`url(#${clipId('ap-server-clip')})`}>
           <rect
             x="96"
             y={serverY}
@@ -462,7 +465,7 @@ export function BrewAnimation({
     return (
       <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="意式浓缩实时萃取演示">
         <defs>
-          <clipPath id="esp-cup-clip">
+          <clipPath id={clipId('esp-cup-clip')}>
             <path d="M114 156 H206 V196 C206 218 186 232 160 232 C134 232 114 218 114 196 Z" />
           </clipPath>
         </defs>
@@ -495,7 +498,7 @@ export function BrewAnimation({
           fill="none"
         />
 
-        <g clipPath="url(#esp-cup-clip)">
+        <g clipPath={`url(#${clipId('esp-cup-clip')})`}>
           <rect
             x="110"
             y={cupY}
@@ -526,7 +529,7 @@ export function BrewAnimation({
     return (
       <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="意式奶咖融合拉花演示">
         <defs>
-          <clipPath id="latte-cup-clip">
+          <clipPath id={clipId('latte-cup-clip')}>
             <path d="M96 138 H224 V184 C224 216 196 234 160 234 C124 234 96 216 96 184 Z" />
           </clipPath>
         </defs>
@@ -581,7 +584,7 @@ export function BrewAnimation({
           fill="none"
         />
 
-        <g clipPath="url(#latte-cup-clip)">
+        <g clipPath={`url(#${clipId('latte-cup-clip')})`}>
           <rect
             x="92"
             y={milkY}
@@ -700,7 +703,7 @@ export function BrewAnimation({
     return (
       <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="冰饮与分层咖啡实时演示">
         <defs>
-          <clipPath id="glass-clip">
+          <clipPath id={clipId('glass-clip')}>
             <path d="M108 76 H212 L200 228 C199 235 193 240 186 240 H134 C127 240 121 235 120 228 Z" />
           </clipPath>
         </defs>
@@ -727,7 +730,7 @@ export function BrewAnimation({
           strokeWidth="2.4"
         />
 
-        <g clipPath="url(#glass-clip)">
+        <g clipPath={`url(#${clipId('glass-clip')})`}>
           {isAffogato ? (
             <>
               {/* Espresso pool rising around the vanilla gelato */}
@@ -923,10 +926,10 @@ export function BrewAnimation({
     return (
       <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="虹吸壶真空萃取实时演示">
         <defs>
-          <clipPath id="syphon-upper-clip">
+          <clipPath id={clipId('syphon-upper-clip')}>
             <rect x="122" y="42" width="76" height="72" rx="16" />
           </clipPath>
-          <clipPath id="syphon-lower-clip">
+          <clipPath id={clipId('syphon-lower-clip')}>
             <circle cx="160" cy="182" r="40" />
           </clipPath>
         </defs>
@@ -943,7 +946,7 @@ export function BrewAnimation({
 
         {/* Lower Glass Bulb */}
         <circle cx="160" cy="182" r="40" fill="rgba(255,255,255,0.68)" stroke="#3E2A20" strokeWidth="2.3" />
-        <g clipPath="url(#syphon-lower-clip)">
+        <g clipPath={`url(#${clipId('syphon-lower-clip')})`}>
           <rect
             x="116"
             y={222 - lowerFillH}
@@ -975,7 +978,7 @@ export function BrewAnimation({
 
         {/* Upper Glass Chamber */}
         <rect x="122" y="42" width="76" height="72" rx="16" fill="rgba(255,255,255,0.7)" stroke="#3E2A20" strokeWidth="2.3" />
-        <g clipPath="url(#syphon-upper-clip)">
+        <g clipPath={`url(#${clipId('syphon-upper-clip')})`}>
           {upperFillH > 0 && (
             <>
               <rect
@@ -1151,7 +1154,7 @@ export function BrewAnimation({
         aria-label={`越南滴漏壶 · ${coffee.name}实时演示`}
       >
         <defs>
-          <clipPath id="phin-cup-clip">
+          <clipPath id={clipId('phin-cup-clip')}>
             <path d="M112 138 H208 L198 228 C197 234 191 238 184 238 H136 C129 238 123 234 122 228 Z" />
           </clipPath>
         </defs>
@@ -1176,7 +1179,7 @@ export function BrewAnimation({
           strokeWidth="2.4"
         />
 
-        <g clipPath="url(#phin-cup-clip)">
+        <g clipPath={`url(#${clipId('phin-cup-clip')})`}>
           {/* Bac Xiu 3-layer or Hanoi Yogurt cold glass */}
           {(isBacXiu || isYogurtPhin) && (isAssembling || isFinished) ? (
             <>
@@ -1375,10 +1378,10 @@ export function BrewAnimation({
     return (
       <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="聪明杯底阀浸泡放流实时演示">
         <defs>
-          <clipPath id="clever-cone-clip">
+          <clipPath id={clipId('clever-cone-clip')}>
             <polygon points="106,54 214,54 190,138 130,138" />
           </clipPath>
-          <clipPath id="clever-mug-clip">
+          <clipPath id={clipId('clever-mug-clip')}>
             <path d="M118 158 H202 V214 C202 228 190 236 174 236 H146 C130 236 118 228 118 214 Z" />
           </clipPath>
         </defs>
@@ -1402,7 +1405,7 @@ export function BrewAnimation({
         />
 
         {/* Brewed ruby-amber coffee inside mug */}
-        <g clipPath="url(#clever-mug-clip)">
+        <g clipPath={`url(#${clipId('clever-mug-clip')})`}>
           {mugFillH > 0 && (
             <>
               <rect
@@ -1457,7 +1460,7 @@ export function BrewAnimation({
           />
 
           {/* Steeped Coffee Slurry Inside */}
-          <g clipPath="url(#clever-cone-clip)">
+          <g clipPath={`url(#${clipId('clever-cone-clip')})`}>
             <rect
               x="100"
               y={138 - upperLevel}
@@ -1559,4 +1562,4 @@ export function BrewAnimation({
       <SteamCurls show={step.hasSteam} y={56} />
     </svg>
   )
-}
+})

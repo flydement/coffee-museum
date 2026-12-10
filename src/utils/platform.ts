@@ -114,7 +114,9 @@ export function findSimilarExhibits(
   allCoffees: readonly CoffeeExhibit[],
   limit = 3
 ): { coffee: CoffeeExhibit; similarity: number }[] {
+  if (!Number.isFinite(limit) || limit <= 0) return []
   const p = target.flavorProfile
+  const targetMoodSet = new Set(target.moodTags)
   return allCoffees
     .filter((c) => c.id !== target.id)
     .map((coffee) => {
@@ -130,12 +132,15 @@ export function findSimilarExhibits(
       let similarity = Math.max(52, Math.min(98, Math.round(100 - dist * 1.45)))
       if (coffee.category === target.category) similarity = Math.min(99, similarity + 2)
       if (coffee.temperature === target.temperature) similarity = Math.min(99, similarity + 1)
-      const sharedMoods = coffee.moodTags.filter((m) => target.moodTags.includes(m)).length
+      let sharedMoods = 0
+      for (const mood of coffee.moodTags) {
+        if (targetMoodSet.has(mood)) sharedMoods += 1
+      }
       if (sharedMoods > 0) similarity = Math.min(99, similarity + Math.min(3, sharedMoods))
       return { coffee, similarity, dist }
     })
     .sort((a, b) => b.similarity - a.similarity || a.dist - b.dist)
-    .slice(0, limit)
+    .slice(0, Math.floor(limit))
     .map(({ coffee, similarity }) => ({ coffee, similarity }))
 }
 
@@ -155,7 +160,8 @@ export function scaleRecipe(
   servings: number,
   tastePreset: TasteCustomizePreset = 'standard'
 ) {
-  const factor = Math.max(0.5, Math.min(4, servings))
+  const safeServings = Number.isFinite(servings) ? servings : 1
+  const factor = Math.max(0.5, Math.min(4, safeServings))
 
   let doseMultiplier = 1
   let waterMultiplier = 1
@@ -206,7 +212,7 @@ export function scaleRecipe(
 }
 
 export function formatSeconds(totalSec: number): string {
-  const clamped = Math.max(0, Math.floor(totalSec))
+  const clamped = Number.isFinite(totalSec) ? Math.max(0, Math.floor(totalSec)) : 0
   const mins = Math.floor(clamped / 60)
   const secs = clamped % 60
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { COFFEE_EXHIBITS } from '../data/coffees'
 import type { AppView, AtlasSection, CoffeeExhibit } from '../types/coffee'
@@ -45,7 +45,7 @@ function loadRecentSearches(): string[] {
   }
 }
 
-export function QuickFinder({
+export const QuickFinder = memo(function QuickFinder({
   open,
   onClose,
   onNavigateView,
@@ -53,10 +53,12 @@ export function QuickFinder({
   onStartBrew,
 }: QuickFinderProps) {
   const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
   const [activeIndex, setActiveIndex] = useState(0)
   const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches())
   const inputRef = useRef<HTMLInputElement | null>(null)
   const listBodyRef = useRef<HTMLDivElement | null>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
 
   const recordRecentQuery = (rawQuery: string) => {
     const clean = rawQuery.trim()
@@ -82,8 +84,8 @@ export function QuickFinder({
   }
 
   const results = useMemo(
-    () => searchMuseumCatalog(query, COFFEE_EXHIBITS, 12),
-    [query]
+    () => searchMuseumCatalog(deferredQuery, COFFEE_EXHIBITS, 12),
+    [deferredQuery]
   )
 
   const flatRows = useMemo<FlatRow[]>(() => {
@@ -103,6 +105,7 @@ export function QuickFinder({
 
   useEffect(() => {
     if (!open) return
+    previousFocusRef.current = document.activeElement as HTMLElement | null
     const releaseScrollLock = acquireModalScrollLock()
     const timer = window.setTimeout(() => {
       inputRef.current?.focus()
@@ -110,6 +113,8 @@ export function QuickFinder({
     return () => {
       releaseScrollLock()
       window.clearTimeout(timer)
+      previousFocusRef.current?.focus?.()
+      previousFocusRef.current = null
     }
   }, [open])
 
@@ -196,6 +201,11 @@ export function QuickFinder({
             ref={inputRef}
             id="quick-finder-input"
             type="search"
+            role="combobox"
+            aria-expanded={flatRows.length > 0}
+            aria-controls="quick-finder-listbox"
+            aria-activedescendant={safeActiveIndex >= 0 ? `quick-finder-opt-${safeActiveIndex}` : undefined}
+            aria-autocomplete="list"
             className="quick-finder-input"
             placeholder="搜索 150 款咖啡展品、器具或产区（如 新手友好 / 雪莉桶 / 云南百花蜜 / 越南壶）…"
             value={query}
@@ -266,7 +276,7 @@ export function QuickFinder({
           </div>
         )}
 
-        <div ref={listBodyRef} className="quick-finder-body">
+        <div ref={listBodyRef} id="quick-finder-listbox" role="listbox" className="quick-finder-body">
           {flatRows.length === 0 ? (
             <div className="quick-finder-empty">
               未找到与「{query}」匹配的展品或功能，试试搜「雪莉桶」「云南百花蜜」「越南壶」或「风味轮」。
@@ -287,6 +297,9 @@ export function QuickFinder({
                     return (
                       <div
                         key={coffee.id}
+                        id={`quick-finder-opt-${idx}`}
+                        role="option"
+                        aria-selected={isSelected}
                         className={`quick-finder-row ${isSelected ? 'active' : ''}`}
                         onMouseEnter={() => setActiveIndex(idx)}
                         onClick={() => executeRow({ kind: 'exhibit', coffee })}
@@ -353,6 +366,9 @@ export function QuickFinder({
                     return (
                       <div
                         key={item.id}
+                        id={`quick-finder-opt-${rowIdx}`}
+                        role="option"
+                        aria-selected={isSelected}
                         className={`quick-finder-row ${isSelected ? 'active' : ''}`}
                         onMouseEnter={() => setActiveIndex(rowIdx)}
                         onClick={() => executeRow({ kind: 'shortcut', item })}
@@ -387,4 +403,4 @@ export function QuickFinder({
     </div>,
     document.body
   )
-}
+})

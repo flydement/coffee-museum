@@ -94,11 +94,21 @@ export const EQUIPMENT_FILTER_GROUPS: readonly EquipmentFilterGroup[] = [
   },
 ] as const
 
+const EQUIPMENT_BY_METHOD = new Map<BrewMethod, EquipmentFilterGroup>()
+const METHODS_BY_FILTER_ID = new Map<
+  Exclude<EquipmentFilterId, 'all'>,
+  ReadonlySet<BrewMethod>
+>()
+
+for (const group of EQUIPMENT_FILTER_GROUPS) {
+  METHODS_BY_FILTER_ID.set(group.id, new Set(group.methods))
+  for (const method of group.methods) {
+    EQUIPMENT_BY_METHOD.set(method, group)
+  }
+}
+
 export function getEquipmentGroupForMethod(method: BrewMethod): EquipmentFilterGroup {
-  return (
-    EQUIPMENT_FILTER_GROUPS.find((g) => g.methods.includes(method)) ??
-    EQUIPMENT_FILTER_GROUPS[0]
-  )
+  return EQUIPMENT_BY_METHOD.get(method) ?? EQUIPMENT_FILTER_GROUPS[0]
 }
 
 export function matchesEquipmentFilter(
@@ -106,6 +116,6 @@ export function matchesEquipmentFilter(
   filterId: EquipmentFilterId
 ): boolean {
   if (filterId === 'all') return true
-  const group = EQUIPMENT_FILTER_GROUPS.find((g) => g.id === filterId)
-  return group ? group.methods.includes(coffee.method) : true
+  const methodSet = METHODS_BY_FILTER_ID.get(filterId)
+  return methodSet ? methodSet.has(coffee.method) : true
 }

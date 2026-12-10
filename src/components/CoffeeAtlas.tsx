@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BREW_TROUBLESHOOT_CASES,
   COFFEE_ORIGINS,
@@ -98,7 +98,7 @@ function pickQuizRound(count = 5): CoffeeTriviaQuestion[] {
   return pool.slice(0, count)
 }
 
-export function CoffeeAtlas({
+export const CoffeeAtlas = memo(function CoffeeAtlas({
   onInspect,
   onStartBrew,
   bestQuizScore,
@@ -1696,4 +1696,4 @@ export function CoffeeAtlas({
       )}
     </div>
   )
-}
+})

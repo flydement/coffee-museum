@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { FlavorProfile } from '../types/coffee'
 
 interface FlavorRadarProps {
@@ -14,7 +15,9 @@ const AXES: { key: keyof FlavorProfile; label: string }[] = [
   { key: 'bitterness', label: '苦韵' },
 ]
 
-export function FlavorRadar({
+const RINGS = [0.25, 0.5, 0.75, 1] as const
+
+export const FlavorRadar = memo(function FlavorRadar({
   profile,
   compareProfile,
   size = 236,
@@ -31,8 +34,6 @@ export function FlavorRadar({
     }
   }
 
-  const rings = [0.25, 0.5, 0.75, 1]
-
   const polygonPoints = AXES.map((axis, i) => {
     const pt = pointAt(i, Math.max(0.12, profile[axis.key] / 100))
     return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`
@@ -45,16 +46,18 @@ export function FlavorRadar({
       }).join(' ')
     : ''
 
+  const ariaSummary = AXES.map((axis) => `${axis.label} ${profile[axis.key]}`).join('，')
+
   return (
     <svg
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
       role="img"
-      aria-label="五维风味雷达图"
+      aria-label={`五维风味雷达图：${ariaSummary}`}
       style={{ display: 'block', margin: '0 auto', color: 'var(--espresso-800)' }}
     >
-      {rings.map((ring) => {
+      {RINGS.map((ring) => {
         const pts = AXES.map((_, i) => {
           const p = pointAt(i, ring)
           return `${p.x.toFixed(1)},${p.y.toFixed(1)}`
@@ -105,22 +108,43 @@ export function FlavorRadar({
               fontFamily="var(--font-mono)"
               fontWeight="600"
             >
-              {profile[axis.key]}
+              {compareProfile
+                ? `${profile[axis.key]} / ${compareProfile[axis.key]}`
+                : profile[axis.key]}
             </text>
           </g>
         )
       })}
 
       {compareProfile && (
-        <polygon
-          points={comparePoints}
-          fill="rgba(79, 103, 83, 0.24)"
-          stroke="#5A7A60"
-          strokeWidth="2"
-          strokeDasharray="4 2"
-          strokeLinejoin="round"
-          style={{ transition: 'all 0.35s cubic-bezier(0.22, 1, 0.36, 1)' }}
-        />
+        <>
+          <polygon
+            points={comparePoints}
+            fill="rgba(79, 103, 83, 0.24)"
+            stroke="#5A7A60"
+            strokeWidth="2"
+            strokeDasharray="4 2"
+            strokeLinejoin="round"
+            style={{ transition: 'all 0.35s cubic-bezier(0.22, 1, 0.36, 1)' }}
+          />
+          {AXES.map((axis, i) => {
+            const pt = pointAt(i, Math.max(0.12, compareProfile[axis.key] / 100))
+            return (
+              <circle
+                key={`cmp-${axis.key}`}
+                cx={pt.x}
+                cy={pt.y}
+                r="3.2"
+                fill="#5A7A60"
+                stroke="var(--paper-surface)"
+                strokeWidth="1.2"
+                style={{ transition: 'all 0.35s cubic-bezier(0.22, 1, 0.36, 1)' }}
+              >
+                <title>{`对比 · ${axis.label}: ${compareProfile[axis.key]}`}</title>
+              </circle>
+            )
+          })}
+        </>
       )}
 
       <polygon
@@ -151,4 +175,4 @@ export function FlavorRadar({
       })}
     </svg>
   )
-}
+})

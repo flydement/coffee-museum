@@ -213,18 +213,28 @@ export interface BrewCalcOutput {
   dailyPct: number
 }
 
+const PRESET_BY_ID = new Map<BrewCalcStyleId, BrewCalcPreset>(
+  BREW_CALC_PRESETS.map((preset) => [preset.id, preset])
+)
+
+const BEAN_OPTION_BY_ID = new Map<BeanCaffeineTypeId, BeanCaffeineOption>(
+  BEAN_CAFFEINE_OPTIONS.map((option) => [option.id, option])
+)
+
 export function calculateBrewMetrics(
   styleId: BrewCalcStyleId,
   doseGrams: number,
   secondValue: number,
   beanType: BeanCaffeineTypeId = 'arabica'
 ): BrewCalcOutput {
-  const preset = BREW_CALC_PRESETS.find((p) => p.id === styleId) ?? BREW_CALC_PRESETS[0]
-  const beanOption =
-    BEAN_CAFFEINE_OPTIONS.find((b) => b.id === beanType) ?? BEAN_CAFFEINE_OPTIONS[0]
+  const preset = PRESET_BY_ID.get(styleId) ?? BREW_CALC_PRESETS[0]
+  const beanOption = BEAN_OPTION_BY_ID.get(beanType) ?? BEAN_CAFFEINE_OPTIONS[0]
 
-  const clampedDose = Math.min(Math.max(Math.round(doseGrams), preset.minDose), preset.maxDose)
-  const rawSecond = Math.min(Math.max(secondValue, preset.minSecond), preset.maxSecond)
+  const safeDose = Number.isFinite(doseGrams) ? doseGrams : preset.defaultDose
+  const safeSecond = Number.isFinite(secondValue) ? secondValue : preset.defaultSecond
+
+  const clampedDose = Math.min(Math.max(Math.round(safeDose), preset.minDose), preset.maxDose)
+  const rawSecond = Math.min(Math.max(safeSecond, preset.minSecond), preset.maxSecond)
   const clampedSecond =
     preset.stepSecond < 1 ? Math.round(rawSecond * 10) / 10 : Math.round(rawSecond * 2) / 2
 

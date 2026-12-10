@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { BrewMethod } from '../types/coffee'
 
 interface IconProps {
@@ -188,7 +189,7 @@ export function BookmarkHeartIcon({ saved, size = 16 }: { saved: boolean; size?:
   )
 }
 
-export function CupEmblem({
+export const CupEmblem = memo(function CupEmblem({
   method,
   liquid,
   crema,
@@ -326,4 +327,4 @@ export function CupEmblem({
       <path d="M6 34.5H29" stroke="#B88446" strokeWidth="2" strokeLinecap="round" />
     </svg>
   )
-}
+})

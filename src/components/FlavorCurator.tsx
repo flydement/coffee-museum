@@ -1,4 +1,4 @@
-import { type CSSProperties, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   CORE_COFFEE_EXHIBITS,
@@ -95,7 +95,7 @@ const HERO_EXHIBITION_SLIDES = [
 const HERO_SLIDE_INTERVAL_MS = 4500
 const TOTAL_BREW_METHODS = new Set(CORE_COFFEE_EXHIBITS.map((c) => c.method)).size
 
-export function FlavorCurator({
+export const FlavorCurator = memo(function FlavorCurator({
   exhibits = CORE_COFFEE_EXHIBITS,
   preference,
   onChangePreference,
@@ -1008,4 +1008,4 @@ export function FlavorCurator({
         )}
     </div>
   )
-}
+})

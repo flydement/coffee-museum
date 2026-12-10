@@ -25,7 +25,8 @@ export interface BeginnerStepCue {
  * Standard coffee scoop ≈ 10g; regular kitchen tablespoon ≈ 7–8g.
  */
 export function formatHouseholdDose(grams: number): string {
-  const scoops = Math.max(0.5, Math.round((grams / 10) * 2) / 2)
+  const safeGrams = Number.isFinite(grams) && grams > 0 ? grams : 10
+  const scoops = Math.max(0.5, Math.round((safeGrams / 10) * 2) / 2)
   const scoopStr = Number.isInteger(scoops) ? String(scoops) : scoops.toFixed(1)
   return `约 ${scoopStr} 平勺咖啡粉`
 }
@@ -35,7 +36,7 @@ export function formatHouseholdDose(grams: number): string {
  * Standard home mug ≈ 250–280ml.
  */
 export function formatHouseholdVolume(ml: number): string {
-  if (ml <= 0) return '无需加水'
+  if (!Number.isFinite(ml) || ml <= 0) return '无需加水'
   if (ml <= 25) return '约 1.5 汤匙'
   if (ml <= 45) return '约 2–3 汤匙'
   if (ml <= 75) return '约 1/4 马克杯'
@@ -52,10 +53,11 @@ export function formatHouseholdVolume(ml: number): string {
  * Translate exact Celsius target into kettle-cooling time so beginners need no thermometer.
  */
 export function formatTempEveryday(tempC: number): string {
-  if (tempC <= 15) return '冷水 / 冰水直冲（不用烧水）'
-  if (tempC <= 85) return '水烧开后开盖晾约 2 分钟'
-  if (tempC <= 89) return '水烧开后开盖晾约 1 分钟'
-  if (tempC <= 93) return '水烧开后开盖晾约 30 秒'
+  const safeTemp = Number.isFinite(tempC) ? tempC : 92
+  if (safeTemp <= 15) return '冷水 / 冰水直冲（不用烧水）'
+  if (safeTemp <= 85) return '水烧开后开盖晾约 2 分钟'
+  if (safeTemp <= 89) return '水烧开后开盖晾约 1 分钟'
+  if (safeTemp <= 93) return '水烧开后开盖晾约 30 秒'
   return '水刚烧开静置 10 秒即可'
 }
 
@@ -63,10 +65,11 @@ export function formatTempEveryday(tempC: number): string {
  * Translate 1..10 grind level into familiar kitchen food textures.
  */
 export function formatGrindEveryday(grindLevel: number): string {
-  if (grindLevel <= 2) return '像面粉 / 极细盐（意式/铜壶）'
-  if (grindLevel <= 4) return '像细绵白糖（摩卡/滴漏）'
-  if (grindLevel <= 6) return '像普通白砂糖（手冲最常用）'
-  if (grindLevel <= 8) return '像粗海盐 / 粗黄糖（浸泡/冷萃）'
+  const safeLevel = Number.isFinite(grindLevel) ? grindLevel : 5
+  if (safeLevel <= 2) return '像面粉 / 极细盐（意式/铜壶）'
+  if (safeLevel <= 4) return '像细绵白糖（摩卡/滴漏）'
+  if (safeLevel <= 6) return '像普通白砂糖（手冲最常用）'
+  if (safeLevel <= 8) return '像粗海盐 / 粗黄糖（浸泡/冷萃）'
   return '像粗黑胡椒碎（法压/慢萃）'
 }
 

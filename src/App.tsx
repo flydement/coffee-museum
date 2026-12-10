@@ -51,7 +51,14 @@ function loadArchive(): SavedBrewRecord[] {
     const raw = window.localStorage.getItem(ARCHIVE_STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (item): item is SavedBrewRecord =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof item.recordId === 'string' &&
+        typeof item.coffeeId === 'string'
+    )
   } catch {
     return []
   }
@@ -62,7 +69,10 @@ function loadWishlist(): string[] {
     const raw = window.localStorage.getItem(WISHLIST_STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    if (!Array.isArray(parsed)) return []
+    return Array.from(
+      new Set(parsed.filter((id): id is string => typeof id === 'string' && id.trim().length > 0))
+    )
   } catch {
     return []
   }
@@ -158,6 +168,8 @@ export default function App() {
   })
 
   const [archive, setArchive] = useState<SavedBrewRecord[]>(() => loadArchive())
+  const archiveRef = useRef<SavedBrewRecord[]>(archive)
+  archiveRef.current = archive
   const [wishlist, setWishlist] = useState<string[]>(() => loadWishlist())
   const [bestQuizScore, setBestQuizScore] = useState<number>(() => loadQuizBest())
 
@@ -350,6 +362,26 @@ export default function App() {
     }
   }, [])
 
+  // Sync archive, wishlist, theme, mute & quiz best across multiple open tabs/windows
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== window.localStorage) return
+      if (e.key === ARCHIVE_STORAGE_KEY) {
+        setArchive(loadArchive())
+      } else if (e.key === WISHLIST_STORAGE_KEY) {
+        setWishlist(loadWishlist())
+      } else if (e.key === THEME_STORAGE_KEY) {
+        setTheme(loadTheme())
+      } else if (e.key === MUTE_STORAGE_KEY) {
+        setSoundMutedState(loadSoundMuted())
+      } else if (e.key === QUIZ_BEST_STORAGE_KEY) {
+        setBestQuizScore(loadQuizBest())
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   // Global Quick Finder shortcut: Cmd+K / Ctrl+K
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -468,40 +500,68 @@ export default function App() {
     [handleNavigate]
   )
 
-  const handleSaveArchive = (record: SavedBrewRecord) => {
+  const handleNavigateDirect = useCallback(
+    (view: AppView) => handleNavigate(view),
+    [handleNavigate]
+  )
+  const handleOpenQuickFinder = useCallback(() => setQuickFinderOpen(true), [])
+  const handleCloseQuickFinder = useCallback(() => setQuickFinderOpen(false), [])
+  const handleResetHome = useCallback(() => handleNavigate('curator'), [handleNavigate])
+  const handleOpenGallery = useCallback(() => handleNavigate('gallery'), [handleNavigate])
+  const handleGoArchive = useCallback(() => handleNavigate('archive'), [handleNavigate])
+  const handleOpenTroubleshoot = useCallback(
+    () => handleNavigate('atlas', 'troubleshoot'),
+    [handleNavigate]
+  )
+  const handleStartBrewDefault = useCallback(
+    (coffee: CoffeeExhibit) => handleStartBrew(coffee, 1, 'standard'),
+    [handleStartBrew]
+  )
+  const handleChangeStudioCoffee = useCallback((coffee: CoffeeExhibit) => {
+    setActiveBrewCoffee(coffee)
+    setHasActiveBrew(true)
+  }, [])
+  const handleBrewComplete = useCallback(() => setHasActiveBrew(false), [])
+  const handleBrewRestart = useCallback(() => setHasActiveBrew(true), [])
+
+  const handleSaveArchive = useCallback((record: SavedBrewRecord) => {
     setArchive((prev) => [record, ...prev])
-  }
+  }, [])
 
-  const handleDeleteRecord = (recordId: string) => {
+  const handleDeleteRecord = useCallback((recordId: string) => {
     setArchive((prev) => prev.filter((r) => r.recordId !== recordId))
-  }
+  }, [])
 
-  const handleUpdateRecord = (
-    recordId: string,
-    updates: { rating: number; tastingNote: string }
-  ) => {
-    setArchive((prev) =>
-      prev.map((rec) =>
-        rec.recordId === recordId
-          ? { ...rec, rating: updates.rating, tastingNote: updates.tastingNote }
-          : rec
+  const handleUpdateRecord = useCallback(
+    (recordId: string, updates: { rating: number; tastingNote: string }) => {
+      setArchive((prev) =>
+        prev.map((rec) =>
+          rec.recordId === recordId
+            ? { ...rec, rating: updates.rating, tastingNote: updates.tastingNote }
+            : rec
+        )
       )
-    )
-  }
+    },
+    []
+  )
 
-  const handleImportRecords = (incoming: SavedBrewRecord[]) => {
-    const existingIds = new Set(archive.map((r) => r.recordId))
+  const handleImportRecords = useCallback((incoming: SavedBrewRecord[]) => {
+    const existingIds = new Set(archiveRef.current.map((r) => r.recordId))
     const newOnes = incoming.filter((r) => !existingIds.has(r.recordId))
     if (newOnes.length > 0) {
-      setArchive((prev) => [...newOnes, ...prev])
+      setArchive((prev) => {
+        const prevIds = new Set(prev.map((r) => r.recordId))
+        const uniqueNew = newOnes.filter((r) => !prevIds.has(r.recordId))
+        return uniqueNew.length > 0 ? [...uniqueNew, ...prev] : prev
+      })
     }
     return {
       added: newOnes.length,
       skipped: incoming.length - newOnes.length,
     }
-  }
+  }, [])
 
-  const handleFinishQuiz = (score: number) => {
+  const handleFinishQuiz = useCallback((score: number) => {
     setBestQuizScore((prev) => {
       const next = Math.max(prev, score)
       try {
@@ -511,13 +571,16 @@ export default function App() {
       }
       return next
     })
-  }
+  }, [])
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-to-content">
+        跳至主内容
+      </a>
       <Header
         activeView={activeView}
-        onNavigate={(view) => handleNavigate(view)}
+        onNavigate={handleNavigateDirect}
         onPrefetchView={handlePrefetchView}
         onPrefetchQuickFinder={handlePrefetchQuickFinder}
         archiveCount={archive.length}
@@ -528,11 +591,11 @@ export default function App() {
         onToggleAmbience={handleToggleAmbience}
         soundMuted={soundMuted}
         onToggleSoundMuted={handleToggleSoundMuted}
-        onOpenQuickFinder={() => setQuickFinderOpen(true)}
+        onOpenQuickFinder={handleOpenQuickFinder}
       />
 
-      <main className="main-content">
-        <ErrorBoundary onResetHome={() => handleNavigate('curator')}>
+      <main id="main-content" className="main-content" tabIndex={-1}>
+        <ErrorBoundary onResetHome={handleResetHome}>
           <Suspense
             fallback={
               <div
@@ -553,8 +616,8 @@ export default function App() {
                 preference={preference}
                 onChangePreference={setPreference}
                 onSelectInspect={handleInspectFromCurator}
-                onStartBrew={(c) => handleStartBrew(c, 1, 'standard')}
-                onOpenGallery={() => handleNavigate('gallery')}
+                onStartBrew={handleStartBrewDefault}
+                onOpenGallery={handleOpenGallery}
                 archiveCount={archive.length}
                 wishlistIds={wishlistIds}
                 onToggleWishlist={handleToggleWishlist}
@@ -582,18 +645,15 @@ export default function App() {
                   tastePreset={activeTastePreset}
                   soundMuted={soundMuted}
                   onToggleSoundMuted={handleToggleSoundMuted}
-                  onChangeCoffee={(c) => {
-                    setActiveBrewCoffee(c)
-                    setHasActiveBrew(true)
-                  }}
+                  onChangeCoffee={handleChangeStudioCoffee}
                   onChangeServings={setActiveServings}
                   onChangeTastePreset={setActiveTastePreset}
                   onSaveToArchive={handleSaveArchive}
-                  onBrewComplete={() => setHasActiveBrew(false)}
-                  onBrewRestart={() => setHasActiveBrew(true)}
-                  onGoArchive={() => handleNavigate('archive')}
-                  onOpenQuickFinder={() => setQuickFinderOpen(true)}
-                  onOpenTroubleshoot={() => handleNavigate('atlas', 'troubleshoot')}
+                  onBrewComplete={handleBrewComplete}
+                  onBrewRestart={handleBrewRestart}
+                  onGoArchive={handleGoArchive}
+                  onOpenQuickFinder={handleOpenQuickFinder}
+                  onOpenTroubleshoot={handleOpenTroubleshoot}
                   onLiveStatusChange={setLiveBrewStatus}
                   existingCount={archive.length}
                 />
@@ -603,9 +663,9 @@ export default function App() {
             {activeView === 'atlas' && (
               <CoffeeAtlas
                 onInspect={handleInspectFromCurator}
-                onStartBrew={(c) => handleStartBrew(c, 1, 'standard')}
+                onStartBrew={handleStartBrewDefault}
                 bestQuizScore={bestQuizScore}
-                onFinishQuiz={(score) => handleFinishQuiz(score)}
+                onFinishQuiz={handleFinishQuiz}
                 activeSection={atlasSection}
                 onChangeSection={setAtlasSection}
               />
@@ -623,7 +683,7 @@ export default function App() {
                 onInspectCoffee={handleInspectFromCurator}
                 onApplyFlavorPortrait={handleApplyFlavorPortrait}
                 onRebrew={handleStartBrew}
-                onGoCurator={() => handleNavigate('curator')}
+                onGoCurator={handleResetHome}
               />
             )}
           </Suspense>
@@ -657,10 +717,10 @@ export default function App() {
         <Suspense fallback={null}>
           <QuickFinder
             open={quickFinderOpen}
-            onClose={() => setQuickFinderOpen(false)}
+            onClose={handleCloseQuickFinder}
             onNavigateView={handleNavigate}
             onInspectCoffee={handleInspectFromCurator}
-            onStartBrew={(c) => handleStartBrew(c, 1, 'standard')}
+            onStartBrew={handleStartBrewDefault}
           />
         </Suspense>
       )}

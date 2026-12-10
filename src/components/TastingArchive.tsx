@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { COFFEE_EXHIBITS } from '../data/coffees'
 import type {
@@ -61,7 +61,7 @@ function downloadBlobFile(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500)
 }
 
-export function TastingArchive({
+export const TastingArchive = memo(function TastingArchive({
   records,
   wishlistIds,
   bestQuizScore,
@@ -858,4 +858,4 @@ export function TastingArchive({
         )}
     </div>
   )
-}
+})

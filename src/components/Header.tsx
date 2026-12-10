@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { AppView, MuseumTheme } from '../types/coffee'
 import {
   AmbienceIcon,
@@ -36,7 +37,7 @@ const NAV_ITEMS: { id: AppView; label: string; shortLabel: string }[] = [
   { id: 'archive', label: '我的馆藏', shortLabel: '馆藏' },
 ]
 
-export function Header({
+export const Header = memo(function Header({
   activeView,
   onNavigate,
   onPrefetchView,
@@ -193,4 +194,4 @@ export function Header({
       </nav>
     </>
   )
-}
+})

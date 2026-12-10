@@ -1,14 +1,40 @@
-const { app, BrowserWindow, Menu } = require('electron')
+const { app, BrowserWindow, Menu, shell } = require('electron')
 const path = require('path')
 
 const isDev = Boolean(process.env.ELECTRON_DEV_URL)
+const allowedDevOrigin = isDev ? new URL(process.env.ELECTRON_DEV_URL).origin : null
+let mainWindow = null
+
+function isTrustedNavigationUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl)
+    if (isDev && allowedDevOrigin) {
+      return parsed.origin === allowedDevOrigin
+    }
+    return parsed.protocol === 'file:'
+  } catch {
+    return false
+  }
+}
+
+function openExternalSafely(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      void shell.openExternal(parsed.toString())
+    }
+  } catch {
+    // Ignore malformed external URLs
+  }
+}
 
 function createMainWindow() {
-  const mainWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     width: 1320,
     height: 860,
     minWidth: 960,
     minHeight: 680,
+    show: false,
     backgroundColor: '#F6F1E7',
     title: '拾光咖啡博物馆 · Atelier Café Museum',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
@@ -18,16 +44,42 @@ function createMainWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      spellcheck: false,
     },
   })
 
+  win.once('ready-to-show', () => {
+    win.show()
+  })
+
+  win.on('closed', () => {
+    if (mainWindow === win) {
+      mainWindow = null
+    }
+  })
+
+  // Prevent arbitrary popup windows and route external http(s) links to OS browser
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalSafely(url)
+    return { action: 'deny' }
+  })
+
+  // Guard against untrusted in-window navigation
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!isTrustedNavigationUrl(url)) {
+      event.preventDefault()
+      openExternalSafely(url)
+    }
+  })
+
   if (isDev) {
-    mainWindow.loadURL(process.env.ELECTRON_DEV_URL)
+    win.loadURL(process.env.ELECTRON_DEV_URL)
   } else {
-    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+    win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
   }
 
-  return mainWindow
+  mainWindow = win
+  return win
 }
 
 function buildMenu() {
@@ -75,6 +127,15 @@ const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) {
+        mainWindow.restore()
+      }
+      mainWindow.focus()
+    }
+  })
+
   app.whenReady().then(() => {
     buildMenu()
     createMainWindow()

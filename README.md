@@ -1,4 +1,4 @@
-# 拾光咖啡博物馆 · Atelier Café Museum (v6.6)
+# 拾光咖啡博物馆 · Atelier Café Museum (v6.8)
 
 线上体验地址：**https://flydement.github.io/coffee-museum/**
 

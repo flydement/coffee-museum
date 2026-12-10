@@ -707,6 +707,18 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
     assert.ok(csv.includes('"#2026-001"') || csv.includes('#2026-001'))
     assert.ok(csv.includes('"花香浓郁, ""野蜜甜感""\n顺口回甘"'))
 
+    // Formula-injection guard on user-authored tasting notes starting with =, +, -, @
+    const formulaRec = sanitizeImportedRecord(
+      {
+        recordId: 'csv-formula',
+        coffeeId: 'yirgacheffe-v60',
+        tastingNote: '=SUM(A1:A2)',
+      },
+      COFFEE_EXHIBITS
+    )!
+    const formulaCsv = formatArchiveCsv([formulaRec])
+    assert.ok(formulaCsv.includes("'=SUM(A1:A2)"))
+
     // Difficulty & temperature search in QuickFinder
     const beginnerHits = searchMuseumCatalog('新手', COFFEE_EXHIBITS, 20)
     assert.ok(beginnerHits.totalExhibits >= 30)
@@ -786,6 +798,43 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
 
     const extras = await loadExhibitExtras()
     assert.equal(Object.keys(extras).length, 150)
+  })
+
+  it('guards calculator and beginner household conversions against NaN/Infinity inputs', () => {
+    const nanCalc = calculateBrewMetrics('pourover', Number.NaN, Number.POSITIVE_INFINITY, 'arabica')
+    assert.equal(nanCalc.clampedDose, 15)
+    assert.equal(nanCalc.clampedSecond, 15)
+    assert.ok(Number.isFinite(nanCalc.estCaffeineMg) && nanCalc.estCaffeineMg > 0)
+    assert.ok(Number.isFinite(nanCalc.dailyPct) && nanCalc.dailyPct <= 100)
+
+    const negCalc = calculateBrewMetrics('espresso', -50, -3, 'decaf')
+    assert.equal(negCalc.clampedDose, 14)
+    assert.equal(negCalc.clampedSecond, 1.5)
+    assert.ok(negCalc.estCaffeineMg >= 1)
+
+    assert.equal(formatHouseholdDose(Number.NaN), '约 1 平勺咖啡粉')
+    assert.equal(formatHouseholdDose(-10), '约 1 平勺咖啡粉')
+    assert.equal(formatHouseholdVolume(Number.NaN), '无需加水')
+    assert.equal(formatHouseholdVolume(Number.POSITIVE_INFINITY), '无需加水')
+    assert.ok(formatTempEveryday(Number.NaN).includes('30 秒'))
+    assert.ok(formatGrindEveryday(Number.NaN).includes('白砂糖'))
+
+    // Verify O(1) equipment lookup consistency across all 14 methods
+    for (const group of EQUIPMENT_FILTER_GROUPS) {
+      for (const method of group.methods) {
+        assert.equal(getEquipmentGroupForMethod(method).id, group.id)
+        assert.equal(matchesEquipmentFilter({ method }, group.id), true)
+        assert.equal(matchesEquipmentFilter({ method }, 'all'), true)
+      }
+    }
+
+    // Platform utility NaN/Infinity & zero-limit guards
+    assert.equal(formatSeconds(Number.NaN), '00:00')
+    assert.equal(formatSeconds(Number.POSITIVE_INFINITY), '00:00')
+    const safeScaled = scaleRecipe(COFFEE_EXHIBITS[0], Number.NaN, 'standard')
+    assert.equal(safeScaled.doseGrams, COFFEE_EXHIBITS[0].recipe.doseGrams)
+    assert.equal(safeScaled.waterMl, COFFEE_EXHIBITS[0].recipe.waterMl)
+    assert.deepEqual(findSimilarExhibits(COFFEE_EXHIBITS[0], COFFEE_EXHIBITS, 0), [])
   })
 })
 

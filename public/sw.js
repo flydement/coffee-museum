@@ -5,6 +5,17 @@ const PRECACHE_ASSETS = [
   './images/coffee-museum-hero.jpg',
 ]
 
+function cachePutSafe(event, requestOrUrl, response) {
+  if (!response || response.status !== 200) return
+  const copy = response.clone()
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.put(requestOrUrl, copy))
+      .catch(() => undefined)
+  )
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
@@ -48,13 +59,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request, { cache: 'no-cache' })
         .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone()
-            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy))
-          }
+          cachePutSafe(event, './index.html', response)
           return response
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match('./index.html').then((cached) => cached || Response.error()))
     )
     return
   }
@@ -66,10 +74,7 @@ self.addEventListener('fetch', (event) => {
         (cached) =>
           cached ||
           fetch(event.request).then((response) => {
-            if (response && response.status === 200) {
-              const copy = response.clone()
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy))
-            }
+            cachePutSafe(event, event.request, response)
             return response
           })
       )
@@ -83,13 +88,10 @@ self.addEventListener('fetch', (event) => {
       caches.match(event.request).then((cached) => {
         const networkFetch = fetch(event.request)
           .then((response) => {
-            if (response && response.status === 200) {
-              const copy = response.clone()
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy))
-            }
+            cachePutSafe(event, event.request, response)
             return response
           })
-          .catch(() => cached)
+          .catch(() => cached || Response.error())
 
         if (cached) {
           event.waitUntil(networkFetch)
@@ -104,12 +106,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request, { cache: 'no-cache' })
       .then((response) => {
-        if (response && response.status === 200) {
-          const copy = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy))
-        }
+        cachePutSafe(event, event.request, response)
         return response
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request).then((cached) => cached || Response.error()))
   )
 })
