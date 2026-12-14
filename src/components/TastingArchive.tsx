@@ -640,6 +640,14 @@ export const TastingArchive = memo(function TastingArchive({
           {filteredRecords.map((rec) => {
             const matchedCoffee = coffeeByIdMap.get(rec.coffeeId)
             const isEditing = editingId === rec.recordId
+            const safeRating = Math.min(
+              5,
+              Math.max(0, Math.round(Number.isFinite(rec.rating) ? rec.rating : 5))
+            )
+            const parsedDate = new Date(rec.brewedAt)
+            const dateLabel = Number.isNaN(parsedDate.getTime())
+              ? '—'
+              : parsedDate.toLocaleDateString('zh-CN')
             return (
               <article key={rec.recordId} className="exhibit-card">
                 <div className="exhibit-top-row">
@@ -647,7 +655,7 @@ export const TastingArchive = memo(function TastingArchive({
                     {rec.catalogNumber} · {rec.exhibitNo}
                   </span>
                   <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--espresso-600)' }}>
-                    {new Date(rec.brewedAt).toLocaleDateString('zh-CN')}
+                    {dateLabel}
                   </span>
                 </div>
 
@@ -663,6 +671,9 @@ export const TastingArchive = memo(function TastingArchive({
                         <button
                           key={star}
                           type="button"
+                          role="radio"
+                          aria-checked={star === editRating}
+                          aria-label={`${star} 星`}
                           className={`star-btn ${star <= editRating ? 'active' : ''}`}
                           style={{ fontSize: '1.35rem' }}
                           onClick={() => setEditRating(star)}
@@ -698,8 +709,8 @@ export const TastingArchive = memo(function TastingArchive({
                 ) : (
                   <>
                     <div style={{ color: 'var(--brass-600)', fontSize: '1rem', letterSpacing: 2 }}>
-                      {'★'.repeat(rec.rating)}
-                      {'☆'.repeat(5 - rec.rating)}
+                      {'★'.repeat(safeRating)}
+                      {'☆'.repeat(5 - safeRating)}
                     </div>
 
                     <p className="exhibit-subtitle" style={{ fontStyle: 'italic' }}>

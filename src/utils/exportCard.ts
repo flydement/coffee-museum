@@ -122,7 +122,9 @@ function getThemeColors(theme: PostcardTheme) {
 const COLD_DRINK_REGEX =
   /冰|冷|冻|气泡|冰沙|雪克|汤力|西贡冰|弗雷多|大黄蜂|马扎格兰|牛油果|杨枝甘露|酸梅|tonic|iced|cold|frappe|dirty|nitro|nola|dalgona|shakerato|freddo|affogato/i
 
-export function isColdBrewRecord(record: Pick<SavedBrewRecord, 'temperature' | 'waterTempC' | 'coffeeName' | 'methodLabel'>): boolean {
+export function isColdBrewRecord(
+  record: Pick<SavedBrewRecord, 'temperature' | 'waterTempC' | 'coffeeName' | 'methodLabel'>
+): boolean {
   if (record.temperature === '冷饮' || record.temperature === '冷热分层') return true
   if (record.temperature === '热饮') return false
   return (
@@ -131,17 +133,50 @@ export function isColdBrewRecord(record: Pick<SavedBrewRecord, 'temperature' | '
   )
 }
 
-export function renderPostcardDataUrl(
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radii: number | [number, number, number, number]
+) {
+  ctx.beginPath()
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, radii)
+    return
+  }
+  const [tl, tr, br, bl] = Array.isArray(radii) ? radii : [radii, radii, radii, radii]
+  ctx.moveTo(x + tl, y)
+  ctx.lineTo(x + w - tr, y)
+  ctx.quadraticCurveTo(x + w, y, x + w, y + tr)
+  ctx.lineTo(x + w, y + h - br)
+  ctx.quadraticCurveTo(x + w, y + h, x + w - br, y + h)
+  ctx.lineTo(x + bl, y + h)
+  ctx.quadraticCurveTo(x, y + h, x, y + h - bl)
+  ctx.lineTo(x, y + tl)
+  ctx.quadraticCurveTo(x, y, x + tl, y)
+  ctx.closePath()
+}
+
+function formatSafePostcardDate(isoDate: string): string {
+  const parsed = new Date(isoDate)
+  return Number.isNaN(parsed.getTime())
+    ? new Date().toLocaleDateString('zh-CN')
+    : parsed.toLocaleDateString('zh-CN')
+}
+
+function renderPostcardCanvas(
   record: SavedBrewRecord,
   theme: PostcardTheme = 'parchment'
-): string {
+): HTMLCanvasElement | null {
   const width = 900
   const height = 1200
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d')
-  if (!ctx) return ''
+  if (!ctx) return null
 
   const colors = getThemeColors(theme)
   const isColdDrink = isColdBrewRecord(record)
@@ -209,13 +244,11 @@ export function renderPostcardDataUrl(
   if (isColdDrink) {
     // Stylized chilled glass with floating ice cubes for cold brews & iced specials
     ctx.fillStyle = colors.cupBody
-    ctx.beginPath()
-    ctx.roundRect(cx - 52, cy - 64, 104, 126, [8, 8, 22, 22])
+    drawRoundedRect(ctx, cx - 52, cy - 64, 104, 126, [8, 8, 22, 22])
     ctx.fill()
 
     ctx.fillStyle = record.palette.liquid
-    ctx.beginPath()
-    ctx.roundRect(cx - 44, cy - 42, 88, 96, [4, 4, 16, 16])
+    drawRoundedRect(ctx, cx - 44, cy - 42, 88, 96, [4, 4, 16, 16])
     ctx.fill()
 
     ctx.fillStyle = record.palette.crema
@@ -236,8 +269,7 @@ export function renderPostcardDataUrl(
       ctx.save()
       ctx.translate(cube.x, cube.y)
       ctx.rotate(cube.r)
-      ctx.beginPath()
-      ctx.roundRect(-12, -12, 24, 24, 4)
+      drawRoundedRect(ctx, -12, -12, 24, 24, 4)
       ctx.fill()
       ctx.stroke()
       ctx.restore()
@@ -265,13 +297,11 @@ export function renderPostcardDataUrl(
   } else {
     // Stylized vintage hot coffee cup inside medallion
     ctx.fillStyle = colors.cupBody
-    ctx.beginPath()
-    ctx.roundRect(cx - 64, cy - 36, 128, 76, [8, 8, 52, 52])
+    drawRoundedRect(ctx, cx - 64, cy - 36, 128, 76, [8, 8, 52, 52])
     ctx.fill()
 
     ctx.fillStyle = record.palette.liquid
-    ctx.beginPath()
-    ctx.roundRect(cx - 56, cy - 28, 112, 62, [4, 4, 44, 44])
+    drawRoundedRect(ctx, cx - 56, cy - 28, 112, 62, [4, 4, 44, 44])
     ctx.fill()
 
     ctx.fillStyle = record.palette.crema
@@ -366,8 +396,7 @@ export function renderPostcardDataUrl(
 
   // Brew parameter box
   ctx.fillStyle = colors.boxBg
-  ctx.beginPath()
-  ctx.roundRect(84, 646, width - 168, 148, 14)
+  drawRoundedRect(ctx, 84, 646, width - 168, 148, 14)
   ctx.fill()
   ctx.strokeStyle = colors.boxBorder
   ctx.lineWidth = 1.5
@@ -393,13 +422,15 @@ export function renderPostcardDataUrl(
     ctx.fillText(s.value, sx, 746)
   })
 
-  // Flavor bars
+  // Flavor bars (clamped safely to 0..100)
+  const clampAxis = (val: number) =>
+    Math.min(100, Math.max(0, Math.round(Number.isFinite(val) ? val : 0)))
   const axes = [
-    { name: '酸度', value: record.flavorProfile.acidity },
-    { name: '甜感', value: record.flavorProfile.sweetness },
-    { name: '醇厚', value: record.flavorProfile.body },
-    { name: '苦韵', value: record.flavorProfile.bitterness },
-    { name: '香气', value: record.flavorProfile.aroma },
+    { name: '酸度', value: clampAxis(record.flavorProfile.acidity) },
+    { name: '甜感', value: clampAxis(record.flavorProfile.sweetness) },
+    { name: '醇厚', value: clampAxis(record.flavorProfile.body) },
+    { name: '苦韵', value: clampAxis(record.flavorProfile.bitterness) },
+    { name: '香气', value: clampAxis(record.flavorProfile.aroma) },
   ]
   ctx.textAlign = 'left'
   axes.forEach((axis, idx) => {
@@ -409,13 +440,11 @@ export function renderPostcardDataUrl(
     ctx.fillText(axis.name, 96, y)
 
     ctx.fillStyle = colors.barTrack
-    ctx.beginPath()
-    ctx.roundRect(160, y - 13, 560, 12, 6)
+    drawRoundedRect(ctx, 160, y - 13, 560, 12, 6)
     ctx.fill()
 
     ctx.fillStyle = colors.barFill
-    ctx.beginPath()
-    ctx.roundRect(160, y - 13, (560 * axis.value) / 100, 12, 6)
+    drawRoundedRect(ctx, 160, y - 13, (560 * axis.value) / 100, 12, 6)
     ctx.fill()
 
     ctx.textAlign = 'right'
@@ -425,14 +454,18 @@ export function renderPostcardDataUrl(
     ctx.textAlign = 'left'
   })
 
-  // Tasting Note & Rating
+  // Tasting Note & Rating (clamped safely to 0..5)
   ctx.strokeStyle = colors.frameInner
   ctx.beginPath()
   ctx.moveTo(84, 1034)
   ctx.lineTo(width - 84, 1034)
   ctx.stroke()
 
-  const stars = '★'.repeat(record.rating) + '☆'.repeat(5 - record.rating)
+  const safeRating = Math.min(
+    5,
+    Math.max(0, Math.round(Number.isFinite(record.rating) ? record.rating : 5))
+  )
+  const stars = '★'.repeat(safeRating) + '☆'.repeat(5 - safeRating)
   ctx.fillStyle = colors.barFill
   ctx.font = '24px serif'
   ctx.fillText(stars, 84, 1076)
@@ -440,7 +473,7 @@ export function renderPostcardDataUrl(
   ctx.textAlign = 'right'
   ctx.fillStyle = colors.statLabel
   ctx.font = '500 16px "JetBrains Mono", monospace'
-  ctx.fillText(new Date(record.brewedAt).toLocaleDateString('zh-CN'), width - 166, 1074)
+  ctx.fillText(formatSafePostcardDate(record.brewedAt), width - 166, 1074)
 
   // Vintage museum curator ink stamp seal
   ctx.save()
@@ -448,8 +481,7 @@ export function renderPostcardDataUrl(
   ctx.rotate(-0.08)
   ctx.strokeStyle = colors.seal
   ctx.lineWidth = 2.2
-  ctx.beginPath()
-  ctx.roundRect(-30, -30, 60, 60, 8)
+  drawRoundedRect(ctx, -30, -30, 60, 60, 8)
   ctx.stroke()
   ctx.lineWidth = 1
   ctx.strokeRect(-24, -24, 48, 48)
@@ -489,7 +521,15 @@ export function renderPostcardDataUrl(
     ctx.fillText(displayLine, 84, 1114 + idx * 28)
   })
 
-  return canvas.toDataURL('image/png')
+  return canvas
+}
+
+export function renderPostcardDataUrl(
+  record: SavedBrewRecord,
+  theme: PostcardTheme = 'parchment'
+): string {
+  const canvas = renderPostcardCanvas(record, theme)
+  return canvas ? canvas.toDataURL('image/png') : ''
 }
 
 function triggerAnchorDownload(href: string, filename: string, revokeAfter = false) {
@@ -509,21 +549,19 @@ export function downloadTastingPostcard(
   record: SavedBrewRecord,
   theme: PostcardTheme = 'parchment'
 ) {
-  const dataUrl = renderPostcardDataUrl(record, theme)
-  if (!dataUrl) return
+  const canvas = renderPostcardCanvas(record, theme)
+  if (!canvas) return
   const filename = `咖啡博物馆-${record.exhibitNo}-${record.catalogNumber}-${theme}.png`
-  try {
-    const [header, base64] = dataUrl.split(',')
-    const mimeMatch = header?.match(/:(.*?);/)
-    const mime = mimeMatch ? mimeMatch[1] : 'image/png'
-    const binary = atob(base64)
-    const bytes = new Uint8Array(binary.length)
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i)
-    }
-    const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }))
-    triggerAnchorDownload(blobUrl, filename, true)
-  } catch {
-    triggerAnchorDownload(dataUrl, filename, false)
+  if (typeof canvas.toBlob === 'function') {
+    canvas.toBlob((blob) => {
+      if (blob) {
+        const blobUrl = URL.createObjectURL(blob)
+        triggerAnchorDownload(blobUrl, filename, true)
+      } else {
+        triggerAnchorDownload(canvas.toDataURL('image/png'), filename, false)
+      }
+    }, 'image/png')
+    return
   }
+  triggerAnchorDownload(canvas.toDataURL('image/png'), filename, false)
 }

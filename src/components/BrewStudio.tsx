@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { COFFEE_EXHIBITS } from '../data/coffees'
 import { EXHIBIT_EXTRAS } from '../data/exhibitExtras'
 import type {
@@ -102,7 +102,7 @@ interface BrewStudioProps {
   existingCount: number
 }
 
-export function BrewStudio({
+export const BrewStudio = memo(function BrewStudio({
   coffee,
   isActive = true,
   servings,
@@ -346,18 +346,24 @@ export function BrewStudio({
   useEffect(() => {
     if (!isRunning || isComplete) return
     let cancelled = false
-    let sentinel: { release: () => Promise<void> } | null = null
+    let sentinel: { released?: boolean; release: () => Promise<void> } | null = null
     const nav = navigator as Navigator & {
-      wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> }
+      wakeLock?: {
+        request: (type: 'screen') => Promise<{ released?: boolean; release: () => Promise<void> }>
+      }
     }
 
     const requestLock = () => {
+      if (sentinel && !sentinel.released) return
       nav.wakeLock
         ?.request('screen')
         .then((lock) => {
           if (cancelled) {
             lock.release().catch(() => {})
           } else {
+            if (sentinel && sentinel !== lock && !sentinel.released) {
+              sentinel.release().catch(() => {})
+            }
             sentinel = lock
           }
         })
@@ -377,7 +383,10 @@ export function BrewStudio({
     return () => {
       cancelled = true
       document.removeEventListener('visibilitychange', onVisibility)
-      sentinel?.release().catch(() => {})
+      if (sentinel && !sentinel.released) {
+        sentinel.release().catch(() => {})
+      }
+      sentinel = null
     }
   }, [isComplete, isRunning])
 
@@ -386,8 +395,11 @@ export function BrewStudio({
     if (!isActive) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      const tag = (e.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return
+      }
       if (isComplete) return
 
       if (e.code === 'Space' && currentStep.durationSec > 0) {
@@ -648,6 +660,11 @@ export function BrewStudio({
 
   return (
     <div className="view-enter">
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {isComplete
+          ? `${coffee.name}已冲煮完成`
+          : `第 ${stepIndex + 1} 步，共 ${coffee.steps.length} 步：${currentStep.title}`}
+      </div>
       {/* Studio Top Bar */}
       <div className="studio-topbar">
         <div className="studio-topbar-heading">
@@ -911,6 +928,8 @@ export function BrewStudio({
                     <button
                       key={star}
                       type="button"
+                      role="radio"
+                      aria-checked={star === rating}
                       className={`star-btn ${star <= rating ? 'active' : ''}`}
                       onClick={() => setRating(star)}
                       aria-label={`${star} 星`}
@@ -1642,4 +1661,4 @@ export function BrewStudio({
       )}
     </div>
   )
-}
+})
