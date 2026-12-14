@@ -2,7 +2,7 @@ name: Deploy Coffee Museum to GitHub Pages
 
 on:
   push:
-    branches: ['main']
+    branches: ['main', 'V2']
   workflow_dispatch:
 
 permissions:
@@ -38,6 +38,12 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Verify built index references hashed assets
+        run: |
+          test -f dist/index.html
+          grep -q 'assets/index-' dist/index.html
+          echo "Pages artifact ready: $(du -sh dist | cut -f1)"
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

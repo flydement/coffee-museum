@@ -5,6 +5,10 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   build: {
+    // Keep the first paint small: the entry only needs React + the 61 core exhibits, while the
+    // 93 expansion exhibits, editorial extras and Atlas data stay behind dynamic imports.
+    target: 'es2022',
+    cssCodeSplit: true,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -23,12 +27,8 @@ export default defineConfig({
           if (id.includes('/src/data/atlas.ts')) {
             return 'data-atlas'
           }
-          if (id.includes('/src/components/BrewAnimation.tsx')) {
-            return 'feature-brew-animation'
-          }
-          if (id.includes('/src/utils/exportCard.ts')) {
-            return 'feature-export-card'
-          }
+          // BrewAnimation / exportCard are only reachable from lazy halls, so letting the bundler
+          // place them naturally avoids the duplicated React core that a forced manual chunk caused.
           return undefined
         },
       },

@@ -2,6 +2,7 @@ import type {
   CoffeeExhibit,
   CuratorBadge,
   FlavorPreference,
+  FlavorProfile,
   SavedBrewRecord,
   TasteCustomizePreset,
 } from '../types/coffee'
@@ -109,6 +110,21 @@ export function scoreExhibitMatch(
   return score
 }
 
+/**
+ * Euclidean distance across the five flavor axes (normalized by axis count).
+ * 0 = identical palate, 100 = polar opposites.
+ */
+export function flavorDistance(a: FlavorProfile, b: FlavorProfile): number {
+  return Math.sqrt(
+    ((a.acidity - b.acidity) ** 2 +
+      (a.sweetness - b.sweetness) ** 2 +
+      (a.body - b.body) ** 2 +
+      (a.bitterness - b.bitterness) ** 2 +
+      (a.aroma - b.aroma) ** 2) /
+      5
+  )
+}
+
 export function findSimilarExhibits(
   target: CoffeeExhibit,
   allCoffees: readonly CoffeeExhibit[],
@@ -121,14 +137,7 @@ export function findSimilarExhibits(
     .filter((c) => c.id !== target.id)
     .map((coffee) => {
       const q = coffee.flavorProfile
-      const dist = Math.sqrt(
-        ((p.acidity - q.acidity) ** 2 +
-          (p.sweetness - q.sweetness) ** 2 +
-          (p.body - q.body) ** 2 +
-          (p.bitterness - q.bitterness) ** 2 +
-          (p.aroma - q.aroma) ** 2) /
-          5
-      )
+      const dist = flavorDistance(p, q)
       let similarity = Math.max(52, Math.min(98, Math.round(100 - dist * 1.45)))
       if (coffee.category === target.category) similarity = Math.min(99, similarity + 2)
       if (coffee.temperature === target.temperature) similarity = Math.min(99, similarity + 1)
@@ -280,7 +289,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
 
 export function computeCuratorBadges(
   records: SavedBrewRecord[],
-  allCoffees: CoffeeExhibit[],
+  allCoffees: readonly CoffeeExhibit[],
   bestQuizScore = 0
 ): CuratorBadge[] {
   const coffeeById = new Map<string, CoffeeExhibit>(allCoffees.map((c) => [c.id, c]))

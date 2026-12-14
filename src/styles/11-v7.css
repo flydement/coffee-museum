@@ -1,0 +1,222 @@
+/* ==================== v7.0 Performance, Blind Tasting & Shortcut Help ==================== */
+
+/*
+ * Off-screen gallery cards skip layout & paint entirely. With 154 exhibits expanded the grid used
+ * to lay out every card up front; `content-visibility` keeps first render cheap while
+ * `contain-intrinsic-size` preserves a stable scrollbar height.
+ */
+.gallery-grid .exhibit-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-grid .exhibit-card {
+    content-visibility: visible;
+  }
+}
+
+/* ---------- Blind Tasting Challenge ---------- */
+.blind-stats {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.blind-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.blind-clue-card {
+  background: var(--paper-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  text-align: center;
+}
+
+.blind-clue-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--brass-700);
+  margin-bottom: 6px;
+}
+
+.blind-clue-meta {
+  margin: 10px 0 0;
+  font-size: 0.74rem;
+  color: var(--espresso-600);
+  line-height: 1.6;
+}
+
+.blind-options-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.blind-options-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.blind-option-btn {
+  align-items: center;
+}
+
+.blind-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.blind-option-text strong {
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+
+.blind-option-text small {
+  font-size: 0.76rem;
+  color: var(--espresso-600);
+}
+
+.blind-rank-line {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--espresso-600);
+}
+
+.blind-reveal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--paper-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.blind-reveal-name {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.blind-reveal-sub {
+  font-size: 0.76rem;
+  color: var(--espresso-600);
+}
+
+/* ---------- Shortcut Cheat-Sheet Modal ---------- */
+.shortcut-help-modal {
+  max-width: 760px;
+}
+
+.shortcut-help-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.shortcut-help-group {
+  background: var(--paper-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.shortcut-help-group-title {
+  margin: 0 0 10px;
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--brass-700);
+}
+
+.shortcut-help-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shortcut-help-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: var(--espresso-800);
+}
+
+.shortcut-help-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  min-width: 104px;
+}
+
+.shortcut-kbd {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  background: var(--paper-surface);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--espresso-900);
+}
+
+.shortcut-plus {
+  font-size: 0.7rem;
+  color: var(--espresso-400);
+}
+
+.shortcut-help-label {
+  line-height: 1.45;
+}
+
+.footer-shortcut-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--paper-surface);
+  color: var(--espresso-600);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.footer-shortcut-btn:hover,
+.footer-shortcut-btn:focus-visible {
+  border-color: var(--brass-600);
+  color: var(--brass-700);
+}
+
+@media (max-width: 880px) {
+  .blind-stage {
+    grid-template-columns: 1fr;
+  }
+
+  .shortcut-help-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 460px) {
+  .shortcut-help-keys {
+    min-width: 88px;
+  }
+}

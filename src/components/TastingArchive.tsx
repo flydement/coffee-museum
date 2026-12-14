@@ -1,6 +1,6 @@
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useDeferredValue, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { COFFEE_EXHIBITS } from '../data/coffees'
+import { useCatalog } from '../context/catalogContext'
 import type {
   CoffeeExhibit,
   FlavorProfile,
@@ -15,12 +15,12 @@ import {
   renderPostcardDataUrl,
 } from '../utils/exportCard'
 import {
-  acquireModalScrollLock,
   computeCuratorBadges,
   copyTextToClipboard,
   formatArchiveSummaryText,
   playGentleChime,
 } from '../utils/platform'
+import { useDialogFocus } from '../utils/useDialogFocus'
 import { FlavorRadar } from './FlavorRadar'
 import { CupEmblem } from './Icons'
 import { matchesCatalogQuery } from '../utils/search'
@@ -45,10 +45,6 @@ interface TastingArchiveProps {
   ) => void
   onGoCurator: () => void
 }
-
-const ARCHIVE_COFFEE_BY_ID = new Map<string, CoffeeExhibit>(
-  COFFEE_EXHIBITS.map((coffee) => [coffee.id, coffee])
-)
 
 function downloadBlobFile(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -75,6 +71,7 @@ export const TastingArchive = memo(function TastingArchive({
   onRebrew,
   onGoCurator,
 }: TastingArchiveProps) {
+  const { exhibits, byId } = useCatalog()
   const [previewRec, setPreviewRec] = useState<SavedBrewRecord | null>(null)
   const [postcardTheme, setPostcardTheme] = useState<PostcardTheme>('parchment')
   const [backupNotice, setBackupNotice] = useState<string | null>(null)
@@ -87,8 +84,8 @@ export const TastingArchive = memo(function TastingArchive({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const wishlistedCoffees = useMemo(
-    () => COFFEE_EXHIBITS.filter((c) => wishlistIds.has(c.id)),
-    [wishlistIds]
+    () => exhibits.filter((c) => wishlistIds.has(c.id)),
+    [exhibits, wishlistIds]
   )
 
   const brewInsights = useMemo(() => {
@@ -140,7 +137,7 @@ export const TastingArchive = memo(function TastingArchive({
     setBackupNotice('已更新品鉴星级与手记')
   }
 
-  const coffeeByIdMap = ARCHIVE_COFFEE_BY_ID
+  const coffeeByIdMap = byId
 
   const unlockedIdSet = useMemo(
     () => new Set(records.map((r) => r.coffeeId)),
@@ -152,7 +149,7 @@ export const TastingArchive = memo(function TastingArchive({
     return categories.map((cat) => {
       let total = 0
       let lit = 0
-      for (const c of COFFEE_EXHIBITS) {
+      for (const c of exhibits) {
         if (c.category === cat) {
           total += 1
           if (unlockedIdSet.has(c.id)) lit += 1
@@ -160,11 +157,11 @@ export const TastingArchive = memo(function TastingArchive({
       }
       return { cat, total, lit, pct: Math.round((lit / Math.max(1, total)) * 100) }
     })
-  }, [unlockedIdSet])
+  }, [exhibits, unlockedIdSet])
 
   const badges = useMemo(
-    () => computeCuratorBadges(records, COFFEE_EXHIBITS, bestQuizScore),
-    [bestQuizScore, records]
+    () => computeCuratorBadges(records, exhibits, bestQuizScore),
+    [bestQuizScore, exhibits, records]
   )
   const uniqueCount = unlockedIdSet.size
   const avgRating = useMemo(
@@ -179,18 +176,10 @@ export const TastingArchive = memo(function TastingArchive({
     [badges]
   )
 
-  useEffect(() => {
-    if (!previewRec) return
-    const releaseScrollLock = acquireModalScrollLock()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPreviewRec(null)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      releaseScrollLock()
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [previewRec])
+  const previewDialogRef = useDialogFocus({
+    open: Boolean(previewRec),
+    onEscape: () => setPreviewRec(null),
+  })
 
   const averageFlavorProfile = useMemo<FlavorProfile | null>(() => {
     if (records.length === 0) return null
@@ -220,7 +209,7 @@ export const TastingArchive = memo(function TastingArchive({
   }, [postcardTheme, previewRec])
 
   const handleCopyYearbook = async () => {
-    const summary = formatArchiveSummaryText(records, COFFEE_EXHIBITS.length, badges)
+    const summary = formatArchiveSummaryText(records, exhibits.length, badges)
     const ok = await copyTextToClipboard(summary)
     if (ok) {
       playGentleChime('tick')
@@ -258,7 +247,7 @@ export const TastingArchive = memo(function TastingArchive({
         const parsed = JSON.parse(String(reader.result))
         if (Array.isArray(parsed)) {
           const sanitized = parsed
-            .map((item) => sanitizeImportedRecord(item, COFFEE_EXHIBITS))
+            .map((item) => sanitizeImportedRecord(item, exhibits))
             .filter((item): item is SavedBrewRecord => item !== null)
           if (sanitized.length === 0) {
             setBackupNotice('未在文件中识别到有效的馆藏记录')
@@ -370,7 +359,7 @@ export const TastingArchive = memo(function TastingArchive({
         </div>
         <div className="stat-plaque">
           <div className="stat-plaque-val">
-            {uniqueCount} / {COFFEE_EXHIBITS.length}
+            {uniqueCount} / {exhibits.length}
           </div>
           <div className="stat-plaque-label">已点亮风味展品</div>
         </div>
@@ -811,7 +800,11 @@ export const TastingArchive = memo(function TastingArchive({
               if (e.target === e.currentTarget) setPreviewRec(null)
             }}
           >
-            <div className="specimen-modal" style={{ maxWidth: 520, textAlign: 'center' }}>
+            <div
+              ref={previewDialogRef}
+              className="specimen-modal"
+              style={{ maxWidth: 520, textAlign: 'center' }}
+            >
               <button
                 type="button"
                 className="modal-close"

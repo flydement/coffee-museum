@@ -3,7 +3,13 @@ import type { LiveBrewStatus } from './components/BrewStudio'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { FlavorCurator } from './components/FlavorCurator'
 import { Header } from './components/Header'
-import { CORE_COFFEE_EXHIBITS, loadFullCoffeeCatalog } from './data/catalogLoader'
+import { CatalogProvider } from './context/CatalogProvider'
+import {
+  CORE_COFFEE_EXHIBITS,
+  loadExhibitExtras,
+  loadFullCoffeeCatalog,
+} from './data/catalogLoader'
+import type { ExhibitEditorialExtra } from './data/exhibitExtras'
 import type {
   AppView,
   AtlasSection,
@@ -20,12 +26,20 @@ import type {
 import { formatSeconds, setCafeAmbience, setSoundMuted } from './utils/platform'
 import { buildMuseumHash, parseMuseumHash } from './utils/router'
 import { APP_VERSION } from './utils/version'
+import {
+  rawBooleanCodec,
+  rawNumberCodec,
+  rawStringCodec,
+  usePersistedState,
+  type PersistedStateOptions,
+} from './utils/useLocalStorageState'
 
 const loadMuseumGallery = () => import('./components/MuseumGallery')
 const loadBrewStudio = () => import('./components/BrewStudio')
 const loadCoffeeAtlas = () => import('./components/CoffeeAtlas')
 const loadTastingArchive = () => import('./components/TastingArchive')
 const loadQuickFinder = () => import('./components/QuickFinder')
+const loadShortcutHelp = () => import('./components/ShortcutHelpModal')
 
 const MuseumGallery = lazy(() =>
   loadMuseumGallery().then((m) => ({ default: m.MuseumGallery }))
@@ -42,69 +56,87 @@ const TastingArchive = lazy(() =>
 const QuickFinder = lazy(() =>
   loadQuickFinder().then((m) => ({ default: m.QuickFinder }))
 )
+const ShortcutHelpModal = lazy(() =>
+  loadShortcutHelp().then((m) => ({ default: m.ShortcutHelpModal }))
+)
 
 const ARCHIVE_STORAGE_KEY = 'atelier_coffee_museum_archive_v1'
 const WISHLIST_STORAGE_KEY = 'atelier_coffee_museum_wishlist_v1'
 const THEME_STORAGE_KEY = 'atelier_coffee_museum_theme_v1'
 const QUIZ_BEST_STORAGE_KEY = 'atelier_coffee_museum_quiz_best_v1'
 const MUTE_STORAGE_KEY = 'atelier_coffee_museum_muted_v1'
+const BLIND_STREAK_STORAGE_KEY = 'atelier_coffee_museum_blind_streak_v1'
 
-function loadArchive(): SavedBrewRecord[] {
-  try {
-    const raw = window.localStorage.getItem(ARCHIVE_STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (item): item is SavedBrewRecord =>
-        Boolean(item) &&
-        typeof item === 'object' &&
-        typeof item.recordId === 'string' &&
-        typeof item.coffeeId === 'string'
-    )
-  } catch {
-    return []
-  }
+const EMPTY_ARCHIVE: SavedBrewRecord[] = []
+const EMPTY_WISHLIST: string[] = []
+
+// Stable codecs keep the `storage` listeners from resubscribing on every render.
+const archiveCodec: PersistedStateOptions<SavedBrewRecord[]> = {
+  syncAcrossTabs: true,
+  deserialize: (raw) => {
+    if (!raw) return EMPTY_ARCHIVE
+    try {
+      const parsed = JSON.parse(raw)
+      if (!Array.isArray(parsed)) return EMPTY_ARCHIVE
+      return parsed.filter(
+        (item): item is SavedBrewRecord =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          typeof item.recordId === 'string' &&
+          typeof item.coffeeId === 'string'
+      )
+    } catch {
+      return EMPTY_ARCHIVE
+    }
+  },
 }
 
-function loadWishlist(): string[] {
-  try {
-    const raw = window.localStorage.getItem(WISHLIST_STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return Array.from(
-      new Set(parsed.filter((id): id is string => typeof id === 'string' && id.trim().length > 0))
-    )
-  } catch {
-    return []
-  }
+const wishlistCodec: PersistedStateOptions<string[]> = {
+  syncAcrossTabs: true,
+  deserialize: (raw) => {
+    if (!raw) return EMPTY_WISHLIST
+    try {
+      const parsed = JSON.parse(raw)
+      if (!Array.isArray(parsed)) return EMPTY_WISHLIST
+      return Array.from(
+        new Set(
+          parsed.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+        )
+      )
+    } catch {
+      return EMPTY_WISHLIST
+    }
+  },
 }
 
-function loadTheme(): MuseumTheme {
-  try {
-    const raw = window.localStorage.getItem(THEME_STORAGE_KEY)
-    return raw === 'kissaten' ? 'kissaten' : 'daylight'
-  } catch {
-    return 'daylight'
-  }
+const themeCodec: PersistedStateOptions<MuseumTheme> = {
+  syncAcrossTabs: true,
+  serialize: rawStringCodec.serialize,
+  deserialize: (raw) => (raw === 'kissaten' ? 'kissaten' : 'daylight'),
 }
 
-function loadQuizBest(): number {
-  try {
-    const raw = Number(window.localStorage.getItem(QUIZ_BEST_STORAGE_KEY))
-    return Number.isFinite(raw) && raw > 0 ? raw : 0
-  } catch {
-    return 0
-  }
+const quizBestCodec: PersistedStateOptions<number> = {
+  syncAcrossTabs: true,
+  serialize: rawNumberCodec.serialize,
+  deserialize: (raw) => {
+    const parsed = Number(raw)
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+  },
 }
 
-function loadSoundMuted(): boolean {
-  try {
-    return window.localStorage.getItem(MUTE_STORAGE_KEY) === 'true'
-  } catch {
-    return false
-  }
+const blindStreakCodec: PersistedStateOptions<number> = {
+  syncAcrossTabs: true,
+  serialize: rawNumberCodec.serialize,
+  deserialize: (raw) => {
+    const parsed = Number(raw)
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0
+  },
+}
+
+const muteCodec: PersistedStateOptions<boolean> = {
+  syncAcrossTabs: true,
+  serialize: rawBooleanCodec.serialize,
+  deserialize: rawBooleanCodec.deserialize,
 }
 
 function resolveInitialRoute() {
@@ -116,6 +148,9 @@ function resolveInitialRoute() {
 
 export default function App() {
   const [catalog, setCatalog] = useState<CoffeeExhibit[]>(CORE_COFFEE_EXHIBITS)
+  const [exhibitExtras, setExhibitExtras] = useState<Record<string, ExhibitEditorialExtra> | null>(
+    null
+  )
   const catalogRef = useRef<CoffeeExhibit[]>(CORE_COFFEE_EXHIBITS)
   const [initialRoute] = useState(() => resolveInitialRoute())
   const isPoppingHistoryRef = useRef(false)
@@ -130,6 +165,7 @@ export default function App() {
   )
   const [brewSessionId, setBrewSessionId] = useState<number>(0)
   const [quickFinderOpen, setQuickFinderOpen] = useState(false)
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false)
   const [galleryPreset, setGalleryPreset] = useState<{
     key: number
     category: '全部' | DrinkCategory
@@ -142,9 +178,13 @@ export default function App() {
     temperature: 'all',
   })
 
-  const [theme, setTheme] = useState<MuseumTheme>(() => loadTheme())
+  const [theme, setTheme] = usePersistedState<MuseumTheme>(THEME_STORAGE_KEY, 'daylight', themeCodec)
   const [ambienceOn, setAmbienceOn] = useState(false)
-  const [soundMuted, setSoundMutedState] = useState<boolean>(() => loadSoundMuted())
+  const [soundMuted, setSoundMutedState] = usePersistedState<boolean>(
+    MUTE_STORAGE_KEY,
+    false,
+    muteCodec
+  )
 
   const [preference, setPreference] = useState<FlavorPreference>({
     style: 'all',
@@ -181,10 +221,31 @@ export default function App() {
     remainingSec: 0,
   })
 
-  const [archive, setArchive] = useState<SavedBrewRecord[]>(() => loadArchive())
+  const [archive, setArchive] = usePersistedState<SavedBrewRecord[]>(
+    ARCHIVE_STORAGE_KEY,
+    EMPTY_ARCHIVE,
+    archiveCodec
+  )
   const archiveRef = useRef<SavedBrewRecord[]>(archive)
-  const [wishlist, setWishlist] = useState<string[]>(() => loadWishlist())
-  const [bestQuizScore, setBestQuizScore] = useState<number>(() => loadQuizBest())
+  const [wishlist, setWishlist] = usePersistedState<string[]>(
+    WISHLIST_STORAGE_KEY,
+    EMPTY_WISHLIST,
+    wishlistCodec
+  )
+  const [bestQuizScore, setBestQuizScore] = usePersistedState<number>(
+    QUIZ_BEST_STORAGE_KEY,
+    0,
+    quizBestCodec
+  )
+  const [bestBlindStreak, setBestBlindStreak] = usePersistedState<number>(
+    BLIND_STREAK_STORAGE_KEY,
+    0,
+    blindStreakCodec
+  )
+
+  useEffect(() => {
+    archiveRef.current = archive
+  }, [archive])
 
   // Keep browser tab & PWA title bar informative (including live brew countdown when running)
   useEffect(() => {
@@ -216,42 +277,15 @@ export default function App() {
   ])
 
   useEffect(() => {
-    archiveRef.current = archive
-    try {
-      window.localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(archive))
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [archive])
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlist))
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [wishlist])
-
-  useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
     const metaTheme = document.querySelector('meta[name="theme-color"]')
     if (metaTheme) {
       metaTheme.setAttribute('content', theme === 'kissaten' ? '#18110D' : '#F6F1E7')
     }
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, theme)
-    } catch {
-      // Ignore storage quota errors
-    }
   }, [theme])
 
   useEffect(() => {
     setSoundMuted(soundMuted)
-    try {
-      window.localStorage.setItem(MUTE_STORAGE_KEY, String(soundMuted))
-    } catch {
-      // Ignore storage quota errors
-    }
   }, [soundMuted])
 
   useEffect(() => {
@@ -284,7 +318,8 @@ export default function App() {
     }
   }, [activeBrewCoffee.id, activeView, atlasSection, inspectedCoffee?.id])
 
-  // Progressively hydrate the 90 expansion exhibits after first paint (or immediately for deep links)
+  // Progressively hydrate the expansion exhibits + editorial extras after first paint
+  // (or immediately for deep links that target an expansion-only id)
   useEffect(() => {
     let cancelled = false
     const rawHash = window.location.hash
@@ -293,10 +328,11 @@ export default function App() {
       (rawHash.startsWith('#studio/') && !initialRoute.brewCoffeeId)
 
     const hydrateCatalog = () => {
-      void loadFullCoffeeCatalog().then((full) => {
+      void Promise.all([loadFullCoffeeCatalog(), loadExhibitExtras()]).then(([full, extras]) => {
         if (cancelled) return
         catalogRef.current = full
         setCatalog(full)
+        setExhibitExtras(extras)
         if (needsImmediateDeepLink) {
           const resolved = parseMuseumHash(window.location.hash, full)
           if (resolved.view === 'gallery' && resolved.exhibitId) {
@@ -376,32 +412,22 @@ export default function App() {
     }
   }, [])
 
-  // Sync archive, wishlist, theme, mute & quiz best across multiple open tabs/windows
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.storageArea !== window.localStorage) return
-      if (e.key === ARCHIVE_STORAGE_KEY) {
-        setArchive(loadArchive())
-      } else if (e.key === WISHLIST_STORAGE_KEY) {
-        setWishlist(loadWishlist())
-      } else if (e.key === THEME_STORAGE_KEY) {
-        setTheme(loadTheme())
-      } else if (e.key === MUTE_STORAGE_KEY) {
-        setSoundMutedState(loadSoundMuted())
-      } else if (e.key === QUIZ_BEST_STORAGE_KEY) {
-        setBestQuizScore(loadQuizBest())
-      }
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
-
-  // Global Quick Finder shortcut: Cmd+K / Ctrl+K
+  // Global shortcuts: Cmd/Ctrl+K quick finder, ? shortcut cheat-sheet
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setQuickFinderOpen((prev) => !prev)
+        return
+      }
+      if (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const target = e.target as HTMLElement | null
+        const tag = target?.tagName
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+          return
+        }
+        e.preventDefault()
+        setShortcutHelpOpen((prev) => !prev)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -419,7 +445,7 @@ export default function App() {
     setWishlist((prev) =>
       prev.includes(coffeeId) ? prev.filter((id) => id !== coffeeId) : [...prev, coffeeId]
     )
-  }, [])
+  }, [setWishlist])
 
   const handleToggleAmbience = useCallback(() => {
     setAmbienceOn((prev) => setCafeAmbience(!prev))
@@ -427,11 +453,11 @@ export default function App() {
 
   const handleToggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'daylight' ? 'kissaten' : 'daylight'))
-  }, [])
+  }, [setTheme])
 
   const handleToggleSoundMuted = useCallback(() => {
     setSoundMutedState((prev) => !prev)
-  }, [])
+  }, [setSoundMutedState])
 
   const prefetchedChunksRef = useRef<Set<string>>(new Set())
 
@@ -460,6 +486,12 @@ export default function App() {
     prefetchedChunksRef.current.add('quickfinder')
     void loadFullCoffeeCatalog()
     void loadQuickFinder()
+  }, [])
+
+  const handleOpenShortcutHelp = useCallback(() => {
+    if (prefetchedChunksRef.current.has('shortcuts')) return
+    prefetchedChunksRef.current.add('shortcuts')
+    void loadShortcutHelp()
   }, [])
 
   const handleNavigate = useCallback((view: AppView, nextAtlasSection?: AtlasSection) => {
@@ -520,6 +552,7 @@ export default function App() {
   )
   const handleOpenQuickFinder = useCallback(() => setQuickFinderOpen(true), [])
   const handleCloseQuickFinder = useCallback(() => setQuickFinderOpen(false), [])
+  const handleCloseShortcutHelp = useCallback(() => setShortcutHelpOpen(false), [])
   const handleResetHome = useCallback(() => handleNavigate('curator'), [handleNavigate])
   const handleOpenGallery = useCallback(() => {
     setGalleryPreset((prev) => ({
@@ -562,11 +595,11 @@ export default function App() {
 
   const handleSaveArchive = useCallback((record: SavedBrewRecord) => {
     setArchive((prev) => [record, ...prev])
-  }, [])
+  }, [setArchive])
 
   const handleDeleteRecord = useCallback((recordId: string) => {
     setArchive((prev) => prev.filter((r) => r.recordId !== recordId))
-  }, [])
+  }, [setArchive])
 
   const handleUpdateRecord = useCallback(
     (recordId: string, updates: { rating: number; tastingNote: string }) => {
@@ -578,7 +611,7 @@ export default function App() {
         )
       )
     },
-    []
+    [setArchive]
   )
 
   const handleImportRecords = useCallback((incoming: SavedBrewRecord[]) => {
@@ -595,183 +628,199 @@ export default function App() {
       added: newOnes.length,
       skipped: incoming.length - newOnes.length,
     }
-  }, [])
+  }, [setArchive])
 
   const handleFinishQuiz = useCallback((score: number) => {
-    setBestQuizScore((prev) => {
-      const next = Math.max(prev, score)
-      try {
-        window.localStorage.setItem(QUIZ_BEST_STORAGE_KEY, String(next))
-      } catch {
-        // Ignore storage errors
-      }
-      return next
-    })
-  }, [])
+    setBestQuizScore((prev) => Math.max(prev, score))
+  }, [setBestQuizScore])
+
+  const handleBlindStreak = useCallback((streak: number) => {
+    setBestBlindStreak((prev) => Math.max(prev, streak))
+  }, [setBestBlindStreak])
 
   return (
-    <div className="app-shell">
-      <a href="#main-content" className="skip-to-content">
-        跳至主内容
-      </a>
-      <Header
-        activeView={activeView}
-        onNavigate={handleNavigateDirect}
-        onPrefetchView={handlePrefetchView}
-        onPrefetchQuickFinder={handlePrefetchQuickFinder}
-        archiveCount={archive.length}
-        hasActiveBrew={hasActiveBrew}
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
-        ambienceOn={ambienceOn}
-        onToggleAmbience={handleToggleAmbience}
-        soundMuted={soundMuted}
-        onToggleSoundMuted={handleToggleSoundMuted}
-        onOpenQuickFinder={handleOpenQuickFinder}
-      />
+    <CatalogProvider exhibits={catalog} extras={exhibitExtras}>
+      <div className="app-shell">
+        <a href="#main-content" className="skip-to-content">
+          跳至主内容
+        </a>
+        <Header
+          activeView={activeView}
+          onNavigate={handleNavigateDirect}
+          onPrefetchView={handlePrefetchView}
+          onPrefetchQuickFinder={handlePrefetchQuickFinder}
+          archiveCount={archive.length}
+          hasActiveBrew={hasActiveBrew}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          ambienceOn={ambienceOn}
+          onToggleAmbience={handleToggleAmbience}
+          soundMuted={soundMuted}
+          onToggleSoundMuted={handleToggleSoundMuted}
+          onOpenQuickFinder={handleOpenQuickFinder}
+        />
 
-      <main id="main-content" className="main-content" tabIndex={-1}>
-        <ErrorBoundary onResetHome={handleResetHome}>
-          <Suspense
-            fallback={
-              <div
-                style={{
-                  padding: '64px 20px',
-                  textAlign: 'center',
-                  color: 'var(--espresso-600)',
-                  fontFamily: 'var(--font-serif)',
-                }}
-              >
-                正在布置展厅…
-              </div>
-            }
-          >
-            {activeView === 'curator' && (
-              <FlavorCurator
-                exhibits={catalog}
-                preference={preference}
-                onChangePreference={setPreference}
-                onSelectInspect={handleInspectFromCurator}
-                onStartBrew={handleStartBrewDefault}
-                onOpenGallery={handleOpenGallery}
-                onOpenGalleryFiltered={handleOpenGalleryFiltered}
-                archiveCount={archive.length}
-                wishlistIds={wishlistIds}
-                onToggleWishlist={handleToggleWishlist}
-              />
-            )}
-
-            {activeView === 'gallery' && (
-              <MuseumGallery
-                key={galleryPreset.key}
-                inspectedCoffee={inspectedCoffee}
-                onInspect={setInspectedCoffee}
-                onStartBrew={handleStartBrew}
-                unlockedIds={unlockedIds}
-                wishlistIds={wishlistIds}
-                onToggleWishlist={handleToggleWishlist}
-                initialCategory={galleryPreset.category}
-                initialEquipment={galleryPreset.equipment}
-                initialTemperature={galleryPreset.temperature}
-              />
-            )}
-
-            {studioMounted && (
-              <div hidden={activeView !== 'studio'}>
-                <BrewStudio
-                  key={`${activeBrewCoffee.id}-${brewSessionId}`}
-                  coffee={activeBrewCoffee}
-                  isActive={activeView === 'studio'}
-                  servings={activeServings}
-                  tastePreset={activeTastePreset}
-                  soundMuted={soundMuted}
-                  onToggleSoundMuted={handleToggleSoundMuted}
-                  onChangeCoffee={handleChangeStudioCoffee}
-                  onChangeServings={setActiveServings}
-                  onChangeTastePreset={setActiveTastePreset}
-                  onSaveToArchive={handleSaveArchive}
-                  onBrewComplete={handleBrewComplete}
-                  onBrewRestart={handleBrewRestart}
-                  onGoArchive={handleGoArchive}
-                  onOpenQuickFinder={handleOpenQuickFinder}
-                  onOpenTroubleshoot={handleOpenTroubleshoot}
-                  onLiveStatusChange={setLiveBrewStatus}
-                  existingCount={archive.length}
+        <main id="main-content" className="main-content" tabIndex={-1}>
+          <ErrorBoundary onResetHome={handleResetHome}>
+            <Suspense
+              fallback={
+                <div
+                  style={{
+                    padding: '64px 20px',
+                    textAlign: 'center',
+                    color: 'var(--espresso-600)',
+                    fontFamily: 'var(--font-serif)',
+                  }}
+                >
+                  正在布置展厅…
+                </div>
+              }
+            >
+              {activeView === 'curator' && (
+                <FlavorCurator
+                  exhibits={catalog}
+                  preference={preference}
+                  onChangePreference={setPreference}
+                  onSelectInspect={handleInspectFromCurator}
+                  onStartBrew={handleStartBrewDefault}
+                  onOpenGallery={handleOpenGallery}
+                  onOpenGalleryFiltered={handleOpenGalleryFiltered}
+                  archiveCount={archive.length}
+                  wishlistIds={wishlistIds}
+                  onToggleWishlist={handleToggleWishlist}
                 />
-              </div>
-            )}
+              )}
 
-            {activeView === 'atlas' && (
-              <CoffeeAtlas
-                onInspect={handleInspectFromCurator}
-                onStartBrew={handleStartBrewDefault}
-                bestQuizScore={bestQuizScore}
-                onFinishQuiz={handleFinishQuiz}
-                activeSection={atlasSection}
-                onChangeSection={setAtlasSection}
-              />
-            )}
+              {activeView === 'gallery' && (
+                <MuseumGallery
+                  key={galleryPreset.key}
+                  inspectedCoffee={inspectedCoffee}
+                  onInspect={setInspectedCoffee}
+                  onStartBrew={handleStartBrew}
+                  unlockedIds={unlockedIds}
+                  wishlistIds={wishlistIds}
+                  onToggleWishlist={handleToggleWishlist}
+                  initialCategory={galleryPreset.category}
+                  initialEquipment={galleryPreset.equipment}
+                  initialTemperature={galleryPreset.temperature}
+                />
+              )}
 
-            {activeView === 'archive' && (
-              <TastingArchive
-                records={archive}
-                wishlistIds={wishlistIds}
-                bestQuizScore={bestQuizScore}
-                onDeleteRecord={handleDeleteRecord}
-                onUpdateRecord={handleUpdateRecord}
-                onImportRecords={handleImportRecords}
-                onToggleWishlist={handleToggleWishlist}
-                onInspectCoffee={handleInspectFromCurator}
-                onApplyFlavorPortrait={handleApplyFlavorPortrait}
-                onRebrew={handleStartBrew}
-                onGoCurator={handleResetHome}
-              />
-            )}
+              {studioMounted && (
+                <div hidden={activeView !== 'studio'}>
+                  <BrewStudio
+                    key={`${activeBrewCoffee.id}-${brewSessionId}`}
+                    coffee={activeBrewCoffee}
+                    isActive={activeView === 'studio'}
+                    servings={activeServings}
+                    tastePreset={activeTastePreset}
+                    soundMuted={soundMuted}
+                    onToggleSoundMuted={handleToggleSoundMuted}
+                    onChangeCoffee={handleChangeStudioCoffee}
+                    onChangeServings={setActiveServings}
+                    onChangeTastePreset={setActiveTastePreset}
+                    onSaveToArchive={handleSaveArchive}
+                    onBrewComplete={handleBrewComplete}
+                    onBrewRestart={handleBrewRestart}
+                    onGoArchive={handleGoArchive}
+                    onOpenQuickFinder={handleOpenQuickFinder}
+                    onOpenTroubleshoot={handleOpenTroubleshoot}
+                    onLiveStatusChange={setLiveBrewStatus}
+                    existingCount={archive.length}
+                  />
+                </div>
+              )}
+
+              {activeView === 'atlas' && (
+                <CoffeeAtlas
+                  onInspect={handleInspectFromCurator}
+                  onStartBrew={handleStartBrewDefault}
+                  bestQuizScore={bestQuizScore}
+                  onFinishQuiz={handleFinishQuiz}
+                  bestBlindStreak={bestBlindStreak}
+                  onBlindStreak={handleBlindStreak}
+                  activeSection={atlasSection}
+                  onChangeSection={setAtlasSection}
+                />
+              )}
+
+              {activeView === 'archive' && (
+                <TastingArchive
+                  records={archive}
+                  wishlistIds={wishlistIds}
+                  bestQuizScore={bestQuizScore}
+                  onDeleteRecord={handleDeleteRecord}
+                  onUpdateRecord={handleUpdateRecord}
+                  onImportRecords={handleImportRecords}
+                  onToggleWishlist={handleToggleWishlist}
+                  onInspectCoffee={handleInspectFromCurator}
+                  onApplyFlavorPortrait={handleApplyFlavorPortrait}
+                  onRebrew={handleStartBrew}
+                  onGoCurator={handleResetHome}
+                />
+              )}
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+
+        {studioMounted &&
+          activeView !== 'studio' &&
+          liveBrewStatus.isRunning &&
+          !liveBrewStatus.isComplete && (
+            <button
+              id="floating-brew-resume-pill"
+              type="button"
+              className="floating-brew-resume-pill"
+              onClick={() => handleNavigate('studio')}
+              aria-label="返回正在计时的冲煮工坊"
+            >
+              <span className="floating-brew-dot" aria-hidden="true" />
+              <span className="floating-brew-name">
+                {activeBrewCoffee.name.split('·')[0].trim()}
+              </span>
+              <span className="mono">
+                第 {liveBrewStatus.stepIndex + 1}/{liveBrewStatus.totalSteps} 步 ·{' '}
+                {formatSeconds(liveBrewStatus.remainingSec)}
+              </span>
+              <span>返回冲煮 →</span>
+            </button>
+          )}
+
+        {quickFinderOpen && (
+          <Suspense fallback={null}>
+            <QuickFinder
+              open={quickFinderOpen}
+              onClose={handleCloseQuickFinder}
+              onNavigateView={handleNavigate}
+              onInspectCoffee={handleInspectFromCurator}
+              onStartBrew={handleStartBrewDefault}
+            />
           </Suspense>
-        </ErrorBoundary>
-      </main>
-
-      {studioMounted &&
-        activeView !== 'studio' &&
-        liveBrewStatus.isRunning &&
-        !liveBrewStatus.isComplete && (
-          <button
-            id="floating-brew-resume-pill"
-            type="button"
-            className="floating-brew-resume-pill"
-            onClick={() => handleNavigate('studio')}
-            aria-label="返回正在计时的冲煮工坊"
-          >
-            <span className="floating-brew-dot" aria-hidden="true" />
-            <span className="floating-brew-name">
-              {activeBrewCoffee.name.split('·')[0].trim()}
-            </span>
-            <span className="mono">
-              第 {liveBrewStatus.stepIndex + 1}/{liveBrewStatus.totalSteps} 步 ·{' '}
-              {formatSeconds(liveBrewStatus.remainingSec)}
-            </span>
-            <span>返回冲煮 →</span>
-          </button>
         )}
 
-      {quickFinderOpen && (
-        <Suspense fallback={null}>
-          <QuickFinder
-            open={quickFinderOpen}
-            onClose={handleCloseQuickFinder}
-            onNavigateView={handleNavigate}
-            onInspectCoffee={handleInspectFromCurator}
-            onStartBrew={handleStartBrewDefault}
-          />
-        </Suspense>
-      )}
+        {shortcutHelpOpen && (
+          <Suspense fallback={null}>
+            <ShortcutHelpModal open={shortcutHelpOpen} onClose={handleCloseShortcutHelp} />
+          </Suspense>
+        )}
 
-      <footer className="museum-footer">
-        <div className="museum-footer-inner">
-          <span>拾光咖啡博物馆 · Atelier Café Museum {APP_VERSION}</span>
-          <span>一套代码跨端架构：Web / PWA · PC (Electron) · Mobile (Capacitor)</span>
-        </div>
-      </footer>
-    </div>
+        <footer className="museum-footer">
+          <div className="museum-footer-inner">
+            <span>拾光咖啡博物馆 · Atelier Café Museum {APP_VERSION}</span>
+            <span>一套代码跨端架构：Web / PWA · PC (Electron) · Mobile (Capacitor)</span>
+            <button
+              id="footer-shortcuts-btn"
+              type="button"
+              className="footer-shortcut-btn"
+              onMouseEnter={handleOpenShortcutHelp}
+              onFocus={handleOpenShortcutHelp}
+              onClick={() => setShortcutHelpOpen(true)}
+            >
+              ⌨ 全馆快捷键（按 ?）
+            </button>
+          </div>
+        </footer>
+      </div>
+    </CatalogProvider>
   )
 }

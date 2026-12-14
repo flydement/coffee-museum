@@ -14,6 +14,7 @@ const VALID_ATLAS_SECTIONS = new Set<AtlasSection>([
   'craft',
   'troubleshoot',
   'quiz',
+  'blind',
 ])
 
 function safeDecodeURIComponent(value: string): string {
