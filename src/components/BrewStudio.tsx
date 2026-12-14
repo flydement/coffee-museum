@@ -1641,6 +1641,48 @@ export const BrewStudio = memo(function BrewStudio({
           </div>
         </section>
       )}
+
+      {/* Mobile-only Sticky One-Handed Brew Control Bar */}
+      {!isComplete && isActive && (
+        <div
+          className="studio-mobile-sticky-bar"
+          role="region"
+          aria-label="手机端单手快捷冲煮控制栏"
+        >
+          <div className="studio-mobile-sticky-info">
+            <span className="studio-mobile-sticky-step mono">
+              第 {stepIndex + 1}/{coffee.steps.length} 步
+            </span>
+            <span className="studio-mobile-sticky-title">
+              {currentStep.durationSec > 0 ? formatSeconds(remainingSec) : currentStep.title}
+            </span>
+          </div>
+          <div className="studio-mobile-sticky-actions">
+            {currentStep.durationSec > 0 && (
+              <button
+                type="button"
+                className={`btn btn-sm ${isRunning ? 'btn-brass' : 'btn-primary'}`}
+                onClick={() => {
+                  if (remainingSec === 0) {
+                    goToStep(stepIndex + 1, autoAdvance)
+                  } else {
+                    toggleOrRestartTimer()
+                  }
+                }}
+              >
+                {isRunning ? '⏸ 暂停' : remainingSec === 0 ? '下一步 →' : '▶ 计时'}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => goToStep(stepIndex + 1, stepIndex === 0 && autoAdvance)}
+            >
+              {stepIndex === coffee.steps.length - 1 ? '完成出杯' : '下一步 →'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 })

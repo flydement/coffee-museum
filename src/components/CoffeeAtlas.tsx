@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BREW_TROUBLESHOOT_CASES,
   COFFEE_ORIGINS,
@@ -24,7 +24,7 @@ import {
   type BeanCaffeineTypeId,
   type BrewCalcStyleId,
 } from '../utils/calculator'
-import { copyTextToClipboard, playGentleChime } from '../utils/platform'
+import { copyTextToClipboard, playGentleChime, triggerHaptic } from '../utils/platform'
 import { BlindTasting } from './BlindTasting'
 import { CupEmblem } from './Icons'
 
@@ -124,13 +124,18 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
   const [processExpanded, setProcessExpanded] = useState<boolean>(false)
   const [selectedCaseId, setSelectedCaseId] = useState<string>(BREW_TROUBLESHOOT_CASES[0].id)
 
-  // Quiz state
+  // Quiz state (supports 5-question quick round & 10-question curator exam + wrong-answer review)
+  const [quizLength, setQuizLength] = useState<5 | 10>(5)
   const [roundQuestions, setRoundQuestions] = useState<CoffeeTriviaQuestion[]>(() =>
     pickQuizRound(5)
   )
   const [qIndex, setQIndex] = useState(0)
   const [pickedOption, setPickedOption] = useState<number | null>(null)
   const [roundScore, setRoundScore] = useState(0)
+  const [quizStreak, setQuizStreak] = useState(0)
+  const [wrongItems, setWrongItems] = useState<
+    { question: CoffeeTriviaQuestion; pickedIndex: number }[]
+  >([])
   const [quizFinished, setQuizFinished] = useState(false)
 
   const selectedOrigin = useMemo(
@@ -254,35 +259,82 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
 
   const currentQ = roundQuestions[qIndex]
 
-  const handleChooseOption = (idx: number) => {
-    if (pickedOption !== null) return
-    setPickedOption(idx)
-    if (idx === currentQ.correctIndex) {
-      setRoundScore((s) => s + 1)
-      playGentleChime('step')
-    } else {
-      playGentleChime('tick')
-    }
-  }
+  const handleChooseOption = useCallback(
+    (idx: number) => {
+      if (pickedOption !== null || !currentQ) return
+      setPickedOption(idx)
+      if (idx === currentQ.correctIndex) {
+        setRoundScore((s) => s + 1)
+        setQuizStreak((s) => s + 1)
+        triggerHaptic('step')
+        playGentleChime('step')
+      } else {
+        setQuizStreak(0)
+        setWrongItems((prev) => [...prev, { question: currentQ, pickedIndex: idx }])
+        triggerHaptic('tick')
+        playGentleChime('tick')
+      }
+    },
+    [currentQ, pickedOption]
+  )
 
-  const handleNextQuestion = () => {
+  const handleNextQuestion = useCallback(() => {
     if (qIndex + 1 >= roundQuestions.length) {
       setQuizFinished(true)
       onFinishQuiz(roundScore, roundQuestions.length)
+      triggerHaptic('complete')
       playGentleChime('complete')
     } else {
       setQIndex((i) => i + 1)
       setPickedOption(null)
     }
-  }
+  }, [onFinishQuiz, qIndex, roundQuestions.length, roundScore])
 
-  const handleRestartQuiz = () => {
-    setRoundQuestions(pickQuizRound(5))
-    setQIndex(0)
-    setPickedOption(null)
-    setRoundScore(0)
-    setQuizFinished(false)
-  }
+  const handleRestartQuiz = useCallback(
+    (nextLength: 5 | 10 = quizLength) => {
+      setQuizLength(nextLength)
+      setRoundQuestions(pickQuizRound(nextLength))
+      setQIndex(0)
+      setPickedOption(null)
+      setRoundScore(0)
+      setQuizStreak(0)
+      setWrongItems([])
+      setQuizFinished(false)
+    },
+    [quizLength]
+  )
+
+  // Keyboard shortcuts for Quiz: 1-4 or A-D to answer, Enter / N for next question
+  useEffect(() => {
+    if (section !== 'quiz' || quizFinished || !currentQ) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return
+      }
+      if (pickedOption === null) {
+        const num = Number(e.key)
+        if (num >= 1 && num <= currentQ.options.length) {
+          e.preventDefault()
+          handleChooseOption(num - 1)
+          return
+        }
+        const upper = e.key.toUpperCase()
+        const alphaIdx = upper.charCodeAt(0) - 65
+        if (upper.length === 1 && alphaIdx >= 0 && alphaIdx < currentQ.options.length) {
+          e.preventDefault()
+          handleChooseOption(alphaIdx)
+        }
+      } else if (e.key === 'Enter' || e.key === 'n' || e.key === 'N') {
+        e.preventDefault()
+        handleNextQuestion()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [currentQ, handleChooseOption, handleNextQuestion, pickedOption, quizFinished, section])
 
   const getRankLabel = (score: number, total: number) => {
     if (score === total) return '荣誉首席馆长 · 满分通关'
@@ -302,13 +354,13 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
           </p>
         </div>
 
-        <div className="serving-switcher" role="tablist" aria-label="博物展厅分区">
+        <div className="serving-switcher atlas-section-tabs" role="tablist" aria-label="博物展厅分区">
           {[
             { id: 'map' as const, label: '世界风味地图' },
             { id: 'wheel' as const, label: '风味轮与计算' },
             { id: 'craft' as const, label: '烘焙与处理法' },
             { id: 'troubleshoot' as const, label: '冲煮诊断室' },
-            { id: 'quiz' as const, label: `趣味挑战${bestQuizScore > 0 ? ` (${bestQuizScore}/5)` : ''}` },
+            { id: 'quiz' as const, label: `趣味挑战${bestQuizScore > 0 ? ` (${bestQuizScore} 分)` : ''}` },
             { id: 'blind' as const, label: `盲品猜豆${bestBlindStreak > 0 ? ` (${bestBlindStreak} 连)` : ''}` },
           ].map((tab) => (
             <button
@@ -1584,14 +1636,42 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
       {/* SECTION 4: Playful Sommelier Trivia Quiz */}
       {section === 'quiz' && (
         <section className="quiz-stage-card" aria-label="咖啡品鉴师趣味问答">
+          <div className="quiz-mode-bar">
+            <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--espresso-600)' }}>
+              全馆题库 {COFFEE_TRIVIA_QUESTIONS.length} 题 · 键盘可按 1–4 / A–D 作答，Enter 下一题
+            </span>
+            <div className="serving-switcher" role="group" aria-label="选择问答模式">
+              {([5, 10] as const).map((len) => (
+                <button
+                  key={len}
+                  type="button"
+                  className={`serving-btn ${quizLength === len ? 'active' : ''}`}
+                  onClick={() => {
+                    if (quizLength !== len) {
+                      handleRestartQuiz(len)
+                      playGentleChime('tick')
+                    }
+                  }}
+                >
+                  {len === 5 ? '5 题快问' : '10 题馆长考核'}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {!quizFinished ? (
             <>
               <div className="exhibit-top-row" style={{ marginBottom: 16 }}>
-                <span className="tag tag-brass mono">
-                  QUESTION {qIndex + 1} / {roundQuestions.length} · {currentQ.category}
-                </span>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span className="tag tag-brass mono">
+                    QUESTION {qIndex + 1} / {roundQuestions.length} · {currentQ.category}
+                  </span>
+                  {quizStreak >= 2 && (
+                    <span className="tag tag-sage mono">🔥 连对 {quizStreak} 题</span>
+                  )}
+                </div>
                 <span className="mono" style={{ fontSize: '0.82rem', color: 'var(--espresso-600)' }}>
-                  本轮得分：{roundScore} · 历史最高：{bestQuizScore}/5
+                  本轮得分：{roundScore} · 历史最高：{bestQuizScore} 题
                 </span>
               </div>
 
@@ -1638,7 +1718,7 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
               </div>
 
               {pickedOption !== null && (
-                <div className="quiz-explanation-box">
+                <div className="quiz-explanation-box" aria-live="polite">
                   <div style={{ fontWeight: 700, marginBottom: 6 }}>
                     {pickedOption === currentQ.correctIndex
                       ? '✦ 回答正确！咖啡馆长为你点赞'
@@ -1677,9 +1757,16 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
                 <button
                   type="button"
                   className="btn btn-primary btn-lg"
-                  onClick={handleRestartQuiz}
+                  onClick={() => handleRestartQuiz(quizLength)}
                 >
-                  随机抽 5 题再来一局
+                  随机抽 {quizLength} 题再来一局
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-lg"
+                  onClick={() => handleRestartQuiz(quizLength === 5 ? 10 : 5)}
+                >
+                  切换 {quizLength === 5 ? '10 题馆长考核' : '5 题快问'}
                 </button>
                 <button
                   type="button"
@@ -1689,6 +1776,36 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
                   返回世界咖啡地图
                 </button>
               </div>
+
+              {wrongItems.length > 0 && (
+                <div className="quiz-review-list" aria-label="本轮错题知识复盘">
+                  <div className="quiz-review-head">
+                    <span>📖 本轮错题复盘（{wrongItems.length} 题）</span>
+                    <span style={{ fontSize: '0.76rem', color: 'var(--espresso-600)' }}>
+                      顺手记住这几个关键知识点
+                    </span>
+                  </div>
+                  {wrongItems.map(({ question, pickedIndex }) => (
+                    <div key={question.id} className="quiz-review-item">
+                      <div className="quiz-review-q">
+                        <span className="tag mono" style={{ fontSize: '0.68rem' }}>
+                          {question.category}
+                        </span>
+                        <strong>{question.question}</strong>
+                      </div>
+                      <div className="quiz-review-ans">
+                        <span className="quiz-review-wrong">
+                          你的选择：{question.options[pickedIndex]}
+                        </span>
+                        <span className="quiz-review-right">
+                          正确答案：{question.options[question.correctIndex]}
+                        </span>
+                      </div>
+                      <p className="quiz-review-exp">{question.explanation}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </section>

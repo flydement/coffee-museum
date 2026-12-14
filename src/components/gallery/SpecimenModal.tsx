@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
 import { useCatalog } from '../../context/catalogContext'
 import type { CoffeeExhibit, TasteCustomizePreset } from '../../types/coffee'
 import { buildBeginnerRecipeSummary } from '../../utils/beginnerGuide'
@@ -10,6 +10,7 @@ import {
   playGentleChime,
   scaleRecipe,
   TASTE_PRESET_OPTIONS,
+  triggerHaptic,
 } from '../../utils/platform'
 import { buildShareUrl } from '../../utils/router'
 import { useDialogFocus } from '../../utils/useDialogFocus'
@@ -51,6 +52,7 @@ export function SpecimenModal({
   const copyRecipeTimerRef = useRef<number | null>(null)
   const copyLinkTimerRef = useRef<number | null>(null)
   const closeButtonRef = useRef<HTMLButtonElement | null>(null)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
 
   const containerRef = useDialogFocus({
     open: true,
@@ -106,7 +108,31 @@ export function SpecimenModal({
 
   const handleStepExhibit = (delta: -1 | 1) => {
     const target = getAdjacentExhibit(browsePool, coffee.id, delta)
-    if (target.exhibit) onSelectExhibit(target.exhibit)
+    if (target.exhibit) {
+      triggerHaptic('tick')
+      onSelectExhibit(target.exhibit)
+    }
+  }
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (!canStepPool || e.touches.length !== 1) return
+    const t = e.touches[0]
+    touchStartRef.current = { x: t.clientX, y: t.clientY }
+  }
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    if (!canStepPool || !touchStartRef.current || e.changedTouches.length !== 1) {
+      touchStartRef.current = null
+      return
+    }
+    const start = touchStartRef.current
+    touchStartRef.current = null
+    const end = e.changedTouches[0]
+    const dx = end.clientX - start.x
+    const dy = end.clientY - start.y
+    if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+      handleStepExhibit(dx < 0 ? 1 : -1)
+    }
   }
 
   const handleCopyRecipe = async () => {
@@ -141,7 +167,12 @@ export function SpecimenModal({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div ref={containerRef} className="specimen-modal">
+      <div
+        ref={containerRef}
+        className="specimen-modal"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         <button
           ref={closeButtonRef}
           id="specimen-modal-close"

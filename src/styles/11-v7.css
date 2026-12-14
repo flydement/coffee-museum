@@ -220,3 +220,239 @@
     min-width: 88px;
   }
 }
+
+/* ==================== v7.2 Playability & Mobile Ergonomics ==================== */
+
+/* Blind Tasting Category Scope & Terroir Clue */
+.blind-scope-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.blind-scope-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--espresso-600);
+}
+
+.blind-clue-action {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.blind-extra-clue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  background: var(--paper-surface);
+  border: 1px solid var(--border-brass);
+  font-size: 0.8rem;
+  color: var(--espresso-800);
+}
+
+/* Sommelier Quiz Mode Switcher & Wrong-Answer Review */
+.quiz-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.quiz-review-list {
+  margin-top: 26px;
+  text-align: left;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.quiz-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--espresso-900);
+}
+
+.quiz-review-item {
+  background: var(--paper-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.quiz-review-q {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+
+.quiz-review-ans {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  margin-bottom: 8px;
+}
+
+.quiz-review-wrong {
+  color: #a94438;
+}
+
+.quiz-review-right {
+  color: var(--sage-600);
+  font-weight: 600;
+}
+
+.quiz-review-exp {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--espresso-600);
+}
+
+/* Mobile-only Sticky One-Handed Brew Control Bar */
+.studio-mobile-sticky-bar {
+  display: none;
+}
+
+@media (max-width: 880px) {
+  .studio-mobile-sticky-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom) + 10px);
+    z-index: 55;
+    padding: 9px 12px;
+    border-radius: var(--radius-lg);
+    background: var(--paper-surface);
+    border: 1px solid var(--border-brass);
+    box-shadow: 0 10px 26px rgba(34, 22, 16, 0.16);
+    backdrop-filter: blur(12px);
+  }
+
+  .studio-mobile-sticky-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 1px;
+  }
+
+  .studio-mobile-sticky-step {
+    font-size: 0.68rem;
+    color: var(--brass-700);
+    font-weight: 600;
+  }
+
+  .studio-mobile-sticky-title {
+    font-family: var(--font-mono);
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--espresso-950);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .studio-mobile-sticky-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .studio-mobile-sticky-actions .btn {
+    min-height: 38px;
+    padding: 6px 12px;
+    font-size: 0.8rem;
+  }
+}
+
+/* Mobile Atlas Horizontal Tab Rail & Pannable World Map */
+@media (max-width: 760px) {
+  .atlas-section-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    max-width: 100%;
+    padding: 4px;
+    border-radius: var(--radius-pill);
+  }
+
+  .atlas-section-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .atlas-section-tabs .serving-btn {
+    flex-shrink: 0;
+    scroll-snap-align: start;
+    white-space: nowrap;
+    min-height: 36px;
+  }
+
+  .blind-scope-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .blind-scope-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .blind-scope-row > * {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 680px) {
+  .atlas-svg-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  .atlas-svg {
+    min-width: 560px;
+  }
+
+  /* Bottom-sheet grab handle indicator for mobile specimen modal */
+  .specimen-modal::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    margin: -6px auto 12px;
+    opacity: 0.7;
+  }
+}

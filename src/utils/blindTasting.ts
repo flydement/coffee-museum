@@ -29,15 +29,22 @@ function shuffle<T>(items: T[], random: () => number): T[] {
  */
 export function createBlindRound(
   exhibits: readonly CoffeeExhibit[],
-  random: () => number = Math.random
+  random: () => number = Math.random,
+  excludeIds?: ReadonlySet<string>
 ): BlindRound | null {
   if (exhibits.length < BLIND_OPTION_COUNT) return null
 
+  const answerPool =
+    excludeIds && excludeIds.size > 0
+      ? exhibits.filter((coffee) => !excludeIds.has(coffee.id))
+      : exhibits
+  const effectivePool = answerPool.length > 0 ? answerPool : exhibits
+
   const answerIndex = Math.min(
-    exhibits.length - 1,
-    Math.max(0, Math.floor(random() * exhibits.length))
+    effectivePool.length - 1,
+    Math.max(0, Math.floor(random() * effectivePool.length))
   )
-  const answer = exhibits[answerIndex]
+  const answer = effectivePool[answerIndex]
 
   const ranked = exhibits
     .filter((coffee) => coffee.id !== answer.id)
@@ -84,4 +91,8 @@ export function getBlindRankLabel(streak: number): string {
 export function getBlindHint(answer: CoffeeExhibit): string {
   const equipment = getEquipmentGroupForMethod(answer.method).label
   return `${equipment} · ${answer.roast} · ${answer.temperature}`
+}
+
+export function getBlindExtraClue(answer: CoffeeExhibit): string {
+  return `${answer.origin} · ${answer.process}`
 }

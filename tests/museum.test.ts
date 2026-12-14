@@ -980,6 +980,29 @@ describe('v7.0 Shared Catalog Index & Blind Tasting', () => {
     assert.equal(getBlindRankLabel(0), '等待你的第一杯盲测')
     assert.equal(getBlindRankLabel(12), '传奇盲品宗师')
     assert.notEqual(getBlindRankLabel(1), getBlindRankLabel(0))
+
+    // Anti-repeat excludeIds avoids dealing the same exhibit back-to-back
+    const excluded = new Set([round.answer.id])
+    const noRepeat = createBlindRound(COFFEE_EXHIBITS, fixed, excluded)
+    assert.ok(noRepeat)
+    assert.notEqual(noRepeat.answer.id, round.answer.id)
+
+    // Falls back gracefully when excludeIds covers the entire pool
+    const smallPool = COFFEE_EXHIBITS.slice(0, 4)
+    const allExcluded = new Set(smallPool.map((c) => c.id))
+    const fallbackRound = createBlindRound(smallPool, fixed, allExcluded)
+    assert.ok(fallbackRound)
+    assert.equal(fallbackRound.options.length, BLIND_OPTION_COUNT)
+  })
+
+  it('includes 35 unique trivia questions and 9 valid troubleshoot cases', () => {
+    assert.ok(COFFEE_TRIVIA_QUESTIONS.length >= 35)
+    const qIds = new Set(COFFEE_TRIVIA_QUESTIONS.map((q) => q.id))
+    assert.equal(qIds.size, COFFEE_TRIVIA_QUESTIONS.length)
+
+    assert.ok(BREW_TROUBLESHOOT_CASES.length >= 9)
+    const caseIds = new Set(BREW_TROUBLESHOOT_CASES.map((c) => c.id))
+    assert.equal(caseIds.size, BREW_TROUBLESHOOT_CASES.length)
   })
 
   it('routes and searches the new blind-tasting atlas section', () => {
