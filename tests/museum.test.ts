@@ -62,6 +62,14 @@ import {
 } from '../src/utils/platform.ts'
 import { buildMuseumHash, parseMuseumHash } from '../src/utils/router.ts'
 import { matchesCatalogQuery, searchMuseumCatalog } from '../src/utils/search.ts'
+import {
+  BLIND_OPTION_COUNT,
+  createBlindRound,
+  getBlindHint,
+  getBlindRankLabel,
+} from '../src/utils/blindTasting.ts'
+import { getCatalogIndex, getExhibitById } from '../src/utils/catalogIndex.ts'
+import { flavorDistance } from '../src/utils/platform.ts'
 
 describe('Coffee Museum Catalog & Data Integrity', () => {
   it('has 154 unique exhibits across 4 categories with valid steps, moods, and editorial extras', () => {
@@ -888,3 +896,100 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
 
 
 
+
+describe('v7.0 Shared Catalog Index & Blind Tasting', () => {
+  it('builds one memoized catalog index with consistent counts, id map and category grouping', () => {
+    const index = getCatalogIndex(COFFEE_EXHIBITS)
+    assert.equal(index.exhibits.length, 154)
+    assert.equal(index.indexed.length, 154)
+    assert.equal(index.byId.size, 154)
+    assert.equal(index.categoryCounts.全部, 154)
+    assert.equal(
+      index.categoryCounts.手冲黑咖 +
+        index.categoryCounts.意式奶咖 +
+        index.categoryCounts.冰爽特调 +
+        index.categoryCounts.复古器具,
+      154
+    )
+
+    // Equipment counts partition every exhibit exactly once
+    const equipmentTotal = Object.entries(index.equipmentCounts)
+      .filter(([id]) => id !== 'all')
+      .reduce((sum, [, count]) => sum + count, 0)
+    assert.equal(equipmentTotal, 154)
+    assert.equal(index.equipmentCounts.all, 154)
+
+    // Grouped catalog covers all 154 exhibits across the 4 drink categories
+    assert.equal(index.grouped.length, 4)
+    assert.equal(
+      index.grouped.reduce((sum, group) => sum + group.items.length, 0),
+      154
+    )
+    for (const group of index.grouped) {
+      assert.ok(group.items.every((item) => item.category === group.label))
+    }
+
+    // Search haystack is a lowercased superset of the gallery search fields
+    const sample = index.indexed[0]
+    assert.ok(sample.haystack.includes(sample.coffee.name.toLowerCase()))
+    assert.ok(sample.haystack.includes(sample.coffee.exhibitNo.toLowerCase()))
+    assert.equal(sample.equipGroup.id, getEquipmentGroupForMethod(sample.coffee.method).id)
+
+    // Memoized per catalog array identity
+    assert.equal(getCatalogIndex(COFFEE_EXHIBITS), index)
+    assert.equal(getExhibitById(COFFEE_EXHIBITS, 'panama-geisha')?.id, 'panama-geisha')
+    assert.equal(getExhibitById(COFFEE_EXHIBITS, 'nope'), undefined)
+  })
+
+  it('generates valid, deterministic blind-tasting rounds with spread-out distractors', () => {
+    assert.equal(createBlindRound([]), null)
+    assert.equal(createBlindRound(COFFEE_EXHIBITS.slice(0, 3)), null)
+
+    const round = createBlindRound(COFFEE_EXHIBITS)
+    assert.ok(round)
+    assert.equal(round.options.length, BLIND_OPTION_COUNT)
+    assert.equal(new Set(round.options.map((c) => c.id)).size, BLIND_OPTION_COUNT)
+    assert.equal(round.options.filter((c) => c.id === round.answer.id).length, 1)
+
+    // Deterministic when the RNG is injected
+    const fixed = () => 0.42
+    const a = createBlindRound(COFFEE_EXHIBITS, fixed)
+    const b = createBlindRound(COFFEE_EXHIBITS, fixed)
+    assert.ok(a && b)
+    assert.equal(a.answer.id, b.answer.id)
+    assert.deepEqual(
+      a.options.map((c) => c.id),
+      b.options.map((c) => c.id)
+    )
+
+    // Distractors must not all be near-identical to the answer
+    const distractorDistances = round.options
+      .filter((c) => c.id !== round.answer.id)
+      .map((c) => flavorDistance(round.answer.flavorProfile, c.flavorProfile))
+    const spread = Math.max(...distractorDistances) - Math.min(...distractorDistances)
+    assert.ok(spread > 3, `Expected distractors to span a flavor range, got spread ${spread}`)
+
+    // Extreme RNG values stay in range
+    const edgeLow = createBlindRound(COFFEE_EXHIBITS, () => 0)
+    const edgeHigh = createBlindRound(COFFEE_EXHIBITS, () => 0.999999)
+    assert.ok(edgeLow && edgeHigh)
+    assert.equal(edgeLow.options.length, BLIND_OPTION_COUNT)
+    assert.equal(edgeHigh.options.length, BLIND_OPTION_COUNT)
+
+    assert.ok(getBlindHint(round.answer).includes(round.answer.roast))
+    assert.equal(getBlindRankLabel(0), '等待你的第一杯盲测')
+    assert.equal(getBlindRankLabel(12), '传奇盲品宗师')
+    assert.notEqual(getBlindRankLabel(1), getBlindRankLabel(0))
+  })
+
+  it('routes and searches the new blind-tasting atlas section', () => {
+    assert.deepEqual(parseMuseumHash('#atlas/blind', COFFEE_EXHIBITS), {
+      view: 'atlas',
+      atlasSection: 'blind',
+    })
+    assert.equal(buildMuseumHash({ view: 'atlas', atlasSection: 'blind' }), '#atlas/blind')
+
+    const blindHits = searchMuseumCatalog('盲品', COFFEE_EXHIBITS)
+    assert.ok(blindHits.shortcuts.some((s) => s.atlasSection === 'blind'))
+  })
+})

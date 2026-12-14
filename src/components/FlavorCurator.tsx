@@ -6,8 +6,8 @@ import {
   MOOD_FLAVOR_OPTIONS,
   TOTAL_CATALOG_COUNT,
 } from '../data/coffeesCore'
-import { getDailyFeaturedIndex, loadExhibitExtras } from '../data/catalogLoader'
-import type { ExhibitEditorialExtra } from '../data/exhibitExtras'
+import { getDailyFeaturedIndex } from '../data/catalogLoader'
+import { useCatalog } from '../context/catalogContext'
 import type {
   CoffeeExhibit,
   DrinkCategory,
@@ -118,7 +118,7 @@ export const FlavorCurator = memo(function FlavorCurator({
   const [blindBoxScope, setBlindBoxScope] = useState<'全部' | DrinkCategory>('全部')
   const [isDrawing, setIsDrawing] = useState(false)
   const [drawnCoffee, setDrawnCoffee] = useState<CoffeeExhibit>(exhibits[0] ?? CORE_COFFEE_EXHIBITS[0])
-  const [exhibitExtras, setExhibitExtras] = useState<Record<string, ExhibitEditorialExtra> | null>(null)
+  const { extras: exhibitExtras } = useCatalog()
   const drawTimerRef = useRef<number | null>(null)
   const catalogCount = Math.max(TOTAL_CATALOG_COUNT, exhibits.length)
 
@@ -200,17 +200,6 @@ export const FlavorCurator = memo(function FlavorCurator({
       if (drawTimerRef.current) window.clearTimeout(drawTimerRef.current)
     }
   }, [])
-
-  useEffect(() => {
-    if (!blindBoxOpen || exhibitExtras) return
-    let cancelled = false
-    void loadExhibitExtras().then((extras) => {
-      if (!cancelled) setExhibitExtras(extras)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [blindBoxOpen, exhibitExtras])
 
   useEffect(() => {
     if (!blindBoxOpen) return

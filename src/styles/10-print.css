@@ -1,0 +1,55 @@
+/* ==================== Print Stylesheet (Recipe Cards & Tasting Archive) ==================== */
+@media print {
+  :root,
+  [data-theme='kissaten'] {
+    --paper-bg: #ffffff;
+    --paper-surface: #ffffff;
+    --paper-inset: #f6f4f0;
+    --paper-warm: #ebe6dd;
+    --espresso-950: #1a120d;
+    --espresso-900: #261b14;
+    --espresso-800: #38281e;
+    --espresso-600: #594639;
+    --border-subtle: rgba(34, 22, 16, 0.2);
+    --border-strong: rgba(34, 22, 16, 0.35);
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #1a120d !important;
+  }
+
+  body::before,
+  .masthead,
+  .mobile-dock,
+  .floating-brew-resume-pill,
+  .back-to-top-fab,
+  .compare-bar,
+  .museum-footer,
+  .hero-carousel-arrow,
+  .hero-carousel-controls {
+    display: none !important;
+  }
+
+  .main-content {
+    max-width: 100%;
+    padding: 0;
+  }
+
+  .gallery-grid .exhibit-card,
+  .archive-grid .exhibit-card {
+    content-visibility: visible;
+    contain-intrinsic-size: auto;
+  }
+
+  .exhibit-card,
+  .stage-card,
+  .coach-card,
+  .stat-plaque,
+  .ceremony-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+

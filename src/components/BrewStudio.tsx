@@ -1,6 +1,5 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { COFFEE_EXHIBITS } from '../data/coffees'
-import { EXHIBIT_EXTRAS } from '../data/exhibitExtras'
+import { useCatalog } from '../context/catalogContext'
 import type {
   CoffeeExhibit,
   PostcardTheme,
@@ -64,24 +63,6 @@ const QUICK_TASTING_CHIPS = [
   '下次微降 2°C 水温',
 ]
 
-const STUDIO_COFFEE_BY_ID = new Map<string, CoffeeExhibit>(
-  COFFEE_EXHIBITS.map((coffee) => [coffee.id, coffee])
-)
-
-const GROUPED_STUDIO_EXHIBITS: { label: string; items: CoffeeExhibit[] }[] = (() => {
-  const groups: { label: string; items: CoffeeExhibit[] }[] = [
-    { label: '手冲黑咖', items: [] },
-    { label: '意式奶咖', items: [] },
-    { label: '冰爽特调', items: [] },
-    { label: '复古器具', items: [] },
-  ]
-  for (const item of COFFEE_EXHIBITS) {
-    const target = groups.find((g) => g.label === item.category)
-    if (target) target.items.push(item)
-  }
-  return groups
-})()
-
 interface BrewStudioProps {
   coffee: CoffeeExhibit
   isActive?: boolean
@@ -121,6 +102,7 @@ export const BrewStudio = memo(function BrewStudio({
   onLiveStatusChange,
   existingCount,
 }: BrewStudioProps) {
+  const { exhibits, byId, grouped, extras } = useCatalog()
   const [guideMode, setGuideMode] = useState<BrewGuideMode>(() => loadBrewGuideMode())
   const [showStepsOutline, setShowStepsOutline] = useState(false)
   const [showBeginnerSos, setShowBeginnerSos] = useState(false)
@@ -135,8 +117,8 @@ export const BrewStudio = memo(function BrewStudio({
   const [copiedRecipe, setCopiedRecipe] = useState(false)
 
   const similarNextExhibits = useMemo(
-    () => findSimilarExhibits(coffee, COFFEE_EXHIBITS, 3),
-    [coffee]
+    () => findSimilarExhibits(coffee, exhibits, 3),
+    [coffee, exhibits]
   )
 
   useEffect(() => {
@@ -656,7 +638,7 @@ export const BrewStudio = memo(function BrewStudio({
     return renderPostcardDataUrl(previewRecord, postcardTheme)
   }, [isComplete, postcardTheme, previewRecord])
 
-  const coffeeExtra = EXHIBIT_EXTRAS[coffee.id]
+  const coffeeExtra = extras?.[coffee.id]
 
   return (
     <div className="view-enter">
@@ -681,11 +663,11 @@ export const BrewStudio = memo(function BrewStudio({
               aria-label="切换冲煮咖啡"
               value={coffee.id}
               onChange={(e) => {
-                const found = STUDIO_COFFEE_BY_ID.get(e.target.value)
+                const found = byId.get(e.target.value)
                 if (found) onChangeCoffee(found)
               }}
             >
-              {GROUPED_STUDIO_EXHIBITS.map((group) => (
+              {grouped.map((group) => (
                 <optgroup key={group.label} label={`${group.label}（${group.items.length} 款）`}>
                   {group.items.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -701,7 +683,7 @@ export const BrewStudio = memo(function BrewStudio({
                 type="button"
                 className="icon-pill-btn"
                 onClick={onOpenQuickFinder}
-                title={`快速搜索 ${COFFEE_EXHIBITS.length} 款馆藏换豆冲煮（⌘K / Ctrl+K）`}
+                title={`快速搜索 ${exhibits.length} 款馆藏换豆冲煮（⌘K / Ctrl+K）`}
               >
                 <SearchIcon size={14} />
                 <span>搜豆换杯</span>

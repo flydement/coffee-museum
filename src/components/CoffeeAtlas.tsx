@@ -9,7 +9,7 @@ import {
   type CoffeeTriviaQuestion,
   type OriginRegion,
 } from '../data/atlas'
-import { COFFEE_EXHIBITS } from '../data/coffees'
+import { useCatalog } from '../context/catalogContext'
 import type { AtlasSection, CoffeeExhibit } from '../types/coffee'
 import {
   formatHouseholdDose,
@@ -25,6 +25,7 @@ import {
   type BrewCalcStyleId,
 } from '../utils/calculator'
 import { copyTextToClipboard, playGentleChime } from '../utils/platform'
+import { BlindTasting } from './BlindTasting'
 import { CupEmblem } from './Icons'
 
 type BeltFilterId = 'all' | 'africa' | 'americas' | 'asia-pacific'
@@ -71,20 +72,13 @@ const BELT_CONTINENTS_MAP: Record<Exclude<BeltFilterId, 'all'>, Set<OriginRegion
   'asia-pacific': new Set(['亚洲', '太平洋与大洋洲', '欧洲与地中海']),
 }
 
-const COFFEE_BY_ID_MAP = new Map<string, CoffeeExhibit>(
-  COFFEE_EXHIBITS.map((coffee) => [coffee.id, coffee])
-)
-
-const WHEEL_SEARCH_INDEX = COFFEE_EXHIBITS.map((coffee) => ({
-  coffee,
-  searchText: `${coffee.flavorNotes.join(' ')} ${coffee.moodTags.join(' ')} ${coffee.name}`,
-}))
-
 interface CoffeeAtlasProps {
   onInspect: (coffee: CoffeeExhibit) => void
   onStartBrew: (coffee: CoffeeExhibit) => void
   bestQuizScore: number
   onFinishQuiz: (score: number, total: number) => void
+  bestBlindStreak?: number
+  onBlindStreak?: (streak: number) => void
   activeSection?: AtlasSection
   onChangeSection?: (section: AtlasSection) => void
 }
@@ -103,9 +97,12 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
   onStartBrew,
   bestQuizScore,
   onFinishQuiz,
+  bestBlindStreak = 0,
+  onBlindStreak,
   activeSection,
   onChangeSection,
 }: CoffeeAtlasProps) {
+  const { exhibits, byId } = useCatalog()
   const [internalSection, setInternalSection] = useState<AtlasSection>('map')
   const section = activeSection ?? internalSection
   const setSection = (next: AtlasSection) => {
@@ -170,12 +167,12 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
   }, [selectedOrigin.altitudeMidM])
 
   const originExhibits = useMemo(() => {
-    return COFFEE_EXHIBITS.filter((c) =>
+    return exhibits.filter((c) =>
       selectedOrigin.matchKeywords.some(
         (kw) => c.origin.includes(kw) || c.storyYear.includes(kw) || c.name.includes(kw)
       )
     )
-  }, [selectedOrigin])
+  }, [exhibits, selectedOrigin])
 
   const activeRoastStage = useMemo(
     () => ROAST_STAGES.find((r) => r.level === selectedRoast) ?? ROAST_STAGES[1],
@@ -183,8 +180,8 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
   )
 
   const roastExhibits = useMemo(
-    () => COFFEE_EXHIBITS.filter((c) => c.roastValue === selectedRoast),
-    [selectedRoast]
+    () => exhibits.filter((c) => c.roastValue === selectedRoast),
+    [exhibits, selectedRoast]
   )
 
   const activeProcess = useMemo(
@@ -200,8 +197,8 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
   )
 
   const practiceExhibit = useMemo(
-    () => COFFEE_BY_ID_MAP.get(activeTroubleshoot.practiceExhibitId),
-    [activeTroubleshoot]
+    () => byId.get(activeTroubleshoot.practiceExhibitId),
+    [activeTroubleshoot, byId]
   )
 
   const activeWheelFamily = useMemo(
@@ -210,10 +207,11 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
   )
 
   const wheelExhibits = useMemo(() => {
-    return WHEEL_SEARCH_INDEX.filter(({ searchText }) =>
-      activeWheelFamily.matchKeywords.some((kw) => searchText.includes(kw))
-    ).map(({ coffee }) => coffee)
-  }, [activeWheelFamily])
+    return exhibits.filter((coffee) => {
+      const searchText = `${coffee.flavorNotes.join(' ')} ${coffee.moodTags.join(' ')} ${coffee.name}`
+      return activeWheelFamily.matchKeywords.some((kw) => searchText.includes(kw))
+    })
+  }, [activeWheelFamily, exhibits])
 
   const [copiedCalc, setCopiedCalc] = useState(false)
   const copyCalcTimerRef = useRef<number | null>(null)
@@ -232,9 +230,9 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
   const calcPracticeExhibits = useMemo(() => {
     const ids = CALC_STYLE_PRACTICE_IDS[calcStyle]
     return ids
-      .map((id) => COFFEE_BY_ID_MAP.get(id))
+      .map((id) => byId.get(id))
       .filter((c): c is CoffeeExhibit => Boolean(c))
-  }, [calcStyle])
+  }, [byId, calcStyle])
 
   const handleCopyCalcResult = async () => {
     const ok = await copyTextToClipboard(formatBrewCalcShareText(calcResult))
@@ -248,10 +246,10 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
 
   const processExhibits = useMemo(
     () =>
-      COFFEE_EXHIBITS.filter((c) =>
+      exhibits.filter((c) =>
         activeProcess.matchKeywords.some((kw) => c.process.includes(kw))
       ),
-    [activeProcess]
+    [activeProcess, exhibits]
   )
 
   const currentQ = roundQuestions[qIndex]
@@ -311,6 +309,7 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
             { id: 'craft' as const, label: '烘焙与处理法' },
             { id: 'troubleshoot' as const, label: '冲煮诊断室' },
             { id: 'quiz' as const, label: `趣味挑战${bestQuizScore > 0 ? ` (${bestQuizScore}/5)` : ''}` },
+            { id: 'blind' as const, label: `盲品猜豆${bestBlindStreak > 0 ? ` (${bestBlindStreak} 连)` : ''}` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -336,7 +335,7 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
                   THE BEAN BELT · 23.5°N — 23.5°S
                 </span>
                 <div style={{ fontSize: '0.84rem', color: 'var(--espresso-600)', marginTop: 2 }}>
-                  点击地图坐标或下方风土带，探索全球 {COFFEE_ORIGINS.length} 大产区与 {COFFEE_EXHIBITS.length} 款馆藏豆单
+                  点击地图坐标或下方风土带，探索全球 {COFFEE_ORIGINS.length} 大产区与 {exhibits.length} 款馆藏豆单
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -782,7 +781,7 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
               转动风味罗盘，按香气家族发现对应馆藏
             </h2>
             <p className="section-lead" style={{ marginBottom: 20 }}>
-              点击风味轮上任意扇区，探索该香气家族的代表词条，并从全馆 {COFFEE_EXHIBITS.length} 款豆单中精准筛出吻合展品。
+              点击风味轮上任意扇区，探索该香气家族的代表词条，并从全馆 {exhibits.length} 款豆单中精准筛出吻合展品。
             </p>
 
             <div className="wheel-explorer-grid">
@@ -1693,6 +1692,16 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
             </div>
           )}
         </section>
+      )}
+
+      {/* SECTION 5: Blind Tasting Identification Challenge */}
+      {section === 'blind' && (
+        <BlindTasting
+          bestStreak={bestBlindStreak}
+          onStreak={(streak) => onBlindStreak?.(streak)}
+          onInspect={onInspect}
+          onStartBrew={onStartBrew}
+        />
       )}
     </div>
   )

@@ -1,6 +1,6 @@
 import { TOTAL_CATALOG_COUNT } from '../data/coffeesCore.ts'
 import type { AppView, AtlasSection, CoffeeExhibit } from '../types/coffee'
-import { getEquipmentGroupForMethod } from './equipment.ts'
+import { getCatalogIndex } from './catalogIndex.ts'
 
 export interface MuseumShortcutItem {
   id: string
@@ -81,6 +81,15 @@ export const MUSEUM_SHORTCUT_ITEMS: MuseumShortcutItem[] = [
     keywords: ['问答', '挑战', '测验', '徽章', 'quiz', 'trivia'],
     view: 'atlas',
     atlasSection: 'quiz',
+  },
+  {
+    id: 'atlas-blind',
+    kind: 'atlas',
+    title: '盲品猜豆挑战',
+    subtitle: '风味博物 · 只看五维风味图猜出是哪一款馆藏',
+    keywords: ['盲品', '盲测', '猜豆', '猜咖啡', '连击', 'blind', 'tasting', 'game'],
+    view: 'atlas',
+    atlasSection: 'blind',
   },
   {
     id: 'hall-archive',
@@ -228,62 +237,10 @@ export function matchesCatalogQuery(haystack: string, rawQuery: string): boolean
   )
 }
 
-interface IndexedExhibit {
-  coffee: CoffeeExhibit
-  name: string
-  en: string
-  no: string
-  origin: string
-  method: string
-  roast: string
-  process: string
-  difficulty: string
-  temperature: string
-  notes: string
-  haystack: string
-}
-
-const exhibitIndexCache = new WeakMap<readonly CoffeeExhibit[], IndexedExhibit[]>()
-
-function getIndexedExhibits(exhibits: readonly CoffeeExhibit[]): IndexedExhibit[] {
-  const cached = exhibitIndexCache.get(exhibits)
-  if (cached) return cached
-
-  const indexed = exhibits.map((coffee) => {
-    const equipGroup = getEquipmentGroupForMethod(coffee.method)
-    const name = coffee.name.toLowerCase()
-    const en = coffee.englishName.toLowerCase()
-    const no = coffee.exhibitNo.toLowerCase()
-    const origin = coffee.origin.toLowerCase()
-    const method = `${coffee.methodLabel} ${equipGroup.label} ${equipGroup.keywords.join(' ')}`.toLowerCase()
-    const category = coffee.category.toLowerCase()
-    const roast = coffee.roast.toLowerCase()
-    const process = coffee.process.toLowerCase()
-    const difficulty = coffee.recipe.difficulty.toLowerCase()
-    const temperature = coffee.temperature.toLowerCase()
-    const notes = coffee.flavorNotes.join(' ').toLowerCase()
-    const subtitle = coffee.subtitle.toLowerCase()
-    const haystack = `${name} ${en} ${no} ${origin} ${method} ${category} ${roast} ${process} ${difficulty} ${temperature} ${notes} ${subtitle}`
-    return {
-      coffee,
-      name,
-      en,
-      no,
-      origin,
-      method,
-      roast,
-      process,
-      difficulty,
-      temperature,
-      notes,
-      haystack,
-    }
-  })
-
-  exhibitIndexCache.set(exhibits, indexed)
-  return indexed
-}
-
+/**
+ * Scoring reads the shared catalog index (see `catalogIndex.ts`) so Gallery, QuickFinder and
+ * Archive no longer each build their own lowercased copy of all 154 exhibits.
+ */
 export function searchMuseumCatalog(
   query: string,
   exhibits: readonly CoffeeExhibit[],
@@ -304,7 +261,7 @@ export function searchMuseumCatalog(
     aliases: expandTokenAliases(token),
   }))
 
-  const indexedExhibits = getIndexedExhibits(exhibits)
+  const indexedExhibits = getCatalogIndex(exhibits).indexed
   const allScored: { coffee: CoffeeExhibit; score: number }[] = []
 
   for (const entry of indexedExhibits) {

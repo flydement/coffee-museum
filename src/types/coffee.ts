@@ -34,7 +34,7 @@ export type TasteCustomizePreset = 'standard' | 'sweet' | 'bright' | 'bold'
 
 export type PostcardTheme = 'parchment' | 'espresso' | 'botanical' | 'aizome'
 
-export type AtlasSection = 'map' | 'wheel' | 'craft' | 'troubleshoot' | 'quiz'
+export type AtlasSection = 'map' | 'wheel' | 'craft' | 'troubleshoot' | 'quiz' | 'blind'
 
 export type MuseumTheme = 'daylight' | 'kissaten'
 

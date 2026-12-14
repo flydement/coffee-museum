@@ -1,6 +1,6 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { COFFEE_EXHIBITS } from '../data/coffees'
+import { useCatalog } from '../context/catalogContext'
 import type { AppView, AtlasSection, CoffeeExhibit } from '../types/coffee'
 import { acquireModalScrollLock, playGentleChime } from '../utils/platform'
 import { searchMuseumCatalog, type MuseumShortcutItem } from '../utils/search'
@@ -53,6 +53,7 @@ export const QuickFinder = memo(function QuickFinder({
   onInspectCoffee,
   onStartBrew,
 }: QuickFinderProps) {
+  const { exhibits } = useCatalog()
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -86,8 +87,8 @@ export const QuickFinder = memo(function QuickFinder({
   }
 
   const results = useMemo(
-    () => searchMuseumCatalog(deferredQuery, COFFEE_EXHIBITS, 12),
-    [deferredQuery]
+    () => searchMuseumCatalog(deferredQuery, exhibits, 12),
+    [deferredQuery, exhibits]
   )
 
   const flatRows = useMemo<FlatRow[]>(() => {
@@ -230,7 +231,7 @@ export const QuickFinder = memo(function QuickFinder({
             aria-activedescendant={safeActiveIndex >= 0 ? `quick-finder-opt-${safeActiveIndex}` : undefined}
             aria-autocomplete="list"
             className="quick-finder-input"
-            placeholder={`搜索 ${COFFEE_EXHIBITS.length} 款咖啡展品、器具或产区（如 免滤纸 / 新手友好 / 云南百花蜜 / 越南壶）…`}
+            placeholder={`搜索 ${exhibits.length} 款咖啡展品、器具或产区（如 免滤纸 / 新手友好 / 云南百花蜜 / 越南壶）…`}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -313,7 +314,7 @@ export const QuickFinder = memo(function QuickFinder({
                       ? results.totalExhibits > results.exhibits.length
                         ? `匹配馆藏展品（前 ${results.exhibits.length} / 共 ${results.totalExhibits} 款）`
                         : `匹配馆藏展品（${results.totalExhibits} 款）`
-                      : `精选馆藏直达（全馆共 ${COFFEE_EXHIBITS.length} 款）`}
+                      : `精选馆藏直达（全馆共 ${exhibits.length} 款）`}
                   </div>
                   {results.exhibits.map((coffee, idx) => {
                     const isSelected = safeActiveIndex === idx

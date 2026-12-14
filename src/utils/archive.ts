@@ -4,6 +4,7 @@ import type {
   SavedBrewRecord,
   TasteCustomizePreset,
 } from '../types/coffee'
+import { getCatalogIndex } from './catalogIndex'
 
 const VALID_TASTE_PRESETS = new Set<TasteCustomizePreset>([
   'standard',
@@ -11,17 +12,6 @@ const VALID_TASTE_PRESETS = new Set<TasteCustomizePreset>([
   'bright',
   'bold',
 ])
-
-const exhibitsByIdCache = new WeakMap<readonly CoffeeExhibit[], Map<string, CoffeeExhibit>>()
-
-function getExhibitIndex(exhibits: readonly CoffeeExhibit[]): Map<string, CoffeeExhibit> {
-  let map = exhibitsByIdCache.get(exhibits)
-  if (!map) {
-    map = new Map(exhibits.map((c) => [c.id, c]))
-    exhibitsByIdCache.set(exhibits, map)
-  }
-  return map
-}
 
 export function sanitizeImportedRecord(
   raw: unknown,
@@ -33,7 +23,7 @@ export function sanitizeImportedRecord(
   if (typeof item.coffeeId !== 'string' || !item.coffeeId.trim()) return null
 
   const fallbackCoffee =
-    getExhibitIndex(exhibits).get(item.coffeeId.trim()) ?? exhibits[0]
+    getCatalogIndex(exhibits).byId.get(item.coffeeId.trim()) ?? exhibits[0]
   if (!fallbackCoffee) return null
 
   const clampAxis = (v: unknown, def: number) =>
