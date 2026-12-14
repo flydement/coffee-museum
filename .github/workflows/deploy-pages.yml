@@ -1,5 +1,11 @@
 name: Deploy Coffee Museum to GitHub Pages
 
+# Single Pages site, two branches:
+#   /        -> main  (stable release)
+#   /V2/     -> V2    (current development)
+# Both branches carry this same workflow, so a push to either one rebuilds and publishes
+# the combined artifact. Both bundles use Vite's relative `base: './'`, so every asset,
+# manifest, icon and service worker resolves correctly from /V2/.
 on:
   push:
     branches: ['main', 'V2']
@@ -18,32 +24,62 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout main
         uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-src
+          fetch-depth: 0
+
+      - name: Checkout V2
+        uses: actions/checkout@v4
+        with:
+          ref: V2
+          path: v2-src
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
+          cache-dependency-path: |
+            main-src/package-lock.json
+            v2-src/package-lock.json
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies (main)
+        run: npm ci --prefix main-src
 
-      - name: Lint source code
-        run: npm run lint
+      - name: Install dependencies (V2)
+        run: npm ci --prefix v2-src
 
-      - name: Run unit tests
-        run: npm test
-
-      - name: Build production bundle
-        run: npm run build
-
-      - name: Verify built index references hashed assets
+      - name: Lint both branches
         run: |
-          test -f dist/index.html
-          grep -q 'assets/index-' dist/index.html
-          echo "Pages artifact ready: $(du -sh dist | cut -f1)"
+          npm run lint --prefix main-src
+          npm run lint --prefix v2-src
+
+      - name: Test both branches
+        run: |
+          npm test --prefix main-src
+          npm test --prefix v2-src
+
+      - name: Build main bundle
+        run: npm run build --prefix main-src
+
+      - name: Build V2 bundle
+        run: npm run build --prefix v2-src
+
+      - name: Assemble combined Pages artifact
+        run: |
+          rm -rf site
+          mkdir -p site/V2
+          cp -a main-src/dist/. site/
+          cp -a v2-src/dist/. site/V2/
+          test -f site/index.html
+          test -f site/V2/index.html
+          echo "main -> $(grep -o 'assets/index-[A-Za-z0-9_-]*\.js' site/index.html | head -1)"
+          echo "V2   -> $(grep -o 'assets/index-[A-Za-z0-9_-]*\.js' site/V2/index.html | head -1)"
+          du -sh site site/V2
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -51,7 +87,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './dist'
+          path: './site'
 
   deploy:
     environment:

@@ -64,7 +64,12 @@ src/
 
 ## 部署
 
-`.github/workflows/deploy-pages.yml` 在 `main` 与 `V2` 分支 push 时运行：lint → test → build → 发布到 GitHub Pages。
+| 地址 | 分支 |
+| --- | --- |
+| https://flydement.github.io/coffee-museum/ | `main`（稳定版） |
+| https://flydement.github.io/coffee-museum/V2/ | `V2`（开发版） |
+
+`.github/workflows/deploy-pages.yml` 在 `main` 与 `V2` 分支 push 时运行：分别 lint → test → build，再把 main 产物放到站点根、V2 产物放到 `V2/` 子目录，合并为一个 artifact 发布。两个 bundle 都使用 Vite 的 `base: './'`，因此 `/V2/` 下的脚本、图片、manifest、icon 与 Service Worker 都能正确解析。
 
 > 注意：`github-pages` Environment 的 **Deployment branches** 白名单需同时包含 `main` 与 `V2`，
 > 否则 `actions/deploy-pages` 会以 “Branch not allowed” 拒绝部署（Settings → Environments → github-pages）。
