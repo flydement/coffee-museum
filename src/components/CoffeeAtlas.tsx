@@ -1001,7 +1001,7 @@ export const CoffeeAtlas = memo(function CoffeeAtlas({
                   BREW RATIO & CAFFEINE CALCULATOR · 万能粉水与咖啡因估算
                 </p>
                 <h2 className="section-heading" style={{ fontSize: '1.4rem', marginBottom: 0 }}>
-                  手头有一包任意咖啡豆？8 大冲煮品类一键换算黄金比例与咖啡因
+                  手头有一包任意咖啡豆？{BREW_CALC_PRESETS.length} 大冲煮品类一键换算黄金比例与咖啡因
                 </h2>
               </div>
               <span className="tag tag-brass mono">{calcResult.styleBadge}</span>

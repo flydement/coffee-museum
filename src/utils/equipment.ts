@@ -13,6 +13,28 @@ export interface EquipmentFilterGroup {
 
 export const EQUIPMENT_FILTER_GROUPS: readonly EquipmentFilterGroup[] = [
   {
+    id: 'mug',
+    label: '马克杯直冲',
+    subtitle: '免滤纸 · 仅需杯子+热水',
+    methods: ['mug'],
+    iconMethod: 'mug',
+    keywords: [
+      '马克杯',
+      '马克杯直冲',
+      '杯子',
+      '杯子直冲',
+      '杯泡',
+      '免滤纸',
+      '无滤纸',
+      '不需要滤纸',
+      '零器具',
+      '懒人',
+      '杯测直冲',
+      'tubruk',
+      'mug',
+    ],
+  },
+  {
     id: 'pourover',
     label: '手冲壶',
     subtitle: 'V60 / Chemex 滤杯',

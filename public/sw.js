@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coffee-museum-v6.8'
+const CACHE_NAME = 'coffee-museum-v6.9'
 const PRECACHE_ASSETS = [
   './manifest.webmanifest',
   './icon.svg',

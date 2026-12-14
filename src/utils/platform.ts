@@ -327,7 +327,7 @@ export function computeCuratorBadges(
     {
       id: 'retro-craftsman',
       title: '复古器具匠人',
-      subtitle: '体验虹吸壶、土耳其壶、法压壶、爱乐压或摩卡壶',
+      subtitle: '体验虹吸壶、土耳其壶、法压壶、爱乐压、摩卡壶或古法杯泡',
       unlocked: retroCount >= 2,
       progress: `${Math.min(2, retroCount)} / 2`,
     },
@@ -362,7 +362,7 @@ export function computeCuratorBadges(
     {
       id: 'grand-encyclopedia',
       title: '百豆风味大藏家',
-      subtitle: '在 150 款常设大展中点亮 25 款不同世界咖啡',
+      subtitle: `在 ${allCoffees.length} 款常设大展中点亮 25 款不同世界咖啡`,
       unlocked: uniqueIds.size >= 25,
       progress: `${Math.min(25, uniqueIds.size)} / 25`,
     },

@@ -101,6 +101,7 @@ export function buildBeginnerRecipeSummary(
     dirty: '重点只有一条：牛奶要冰、杯子要冰，把热咖啡贴近液面缓缓浇上去，不搅拌大口喝！',
     coldbrew: '睡前把粉和水放进密封瓶摇匀进冰箱，明早过滤加冰就能直接畅饮。',
     iced: '杯子先装满冰块，再依次倒入果汁/苏打与咖啡，轻松做出咖啡馆高颜值分层！',
+    mug: '真正的零器具自由：不需要滤纸也不需要滤杯，粉直接倒进杯子冲入热水，破渣静置等咖啡粉自然沉底，慢饮上层清亮咖啡（留杯底最后一口沉粉不喝）即可！',
   }
 
   return {
@@ -116,6 +117,29 @@ export function buildBeginnerRecipeSummary(
       : undefined,
     zeroScaleTip: zeroScaleMap[coffee.method],
   }
+}
+
+/**
+ * Return a method-accurate preparation checklist label so filterless methods
+ * (such as direct mug steep, French press, Moka, Phin, Turkish) never mistakenly ask for filter paper.
+ */
+export function getPrepEquipmentCheckLabel(
+  method: CoffeeExhibit['method'],
+  isSimpleMode: boolean
+): string {
+  if (method === 'mug') {
+    return isSimpleMode ? '备好耐热杯子（无需滤纸）' : '温热耐热马克杯（免滤纸零器具）'
+  }
+  if (method === 'frenchpress' || method === 'phin' || method === 'moka' || method === 'turkish') {
+    return isSimpleMode ? '备好杯具与免滤纸器具' : '温热杯具与金属/铜质器具'
+  }
+  if (method === 'coldbrew' || method === 'iced' || method === 'dirty') {
+    return isSimpleMode ? '备好冰杯与所需基底' : '预冷玻璃杯与特调基底'
+  }
+  if (method === 'espresso' || method === 'milk') {
+    return isSimpleMode ? '备好咖啡杯与浓缩基底' : '预热咖啡杯与意式手柄粉碗'
+  }
+  return isSimpleMode ? '备好杯具与滤纸/滤杯' : '润湿滤纸并温热滤杯与分享壶'
 }
 
 /**
@@ -139,6 +163,15 @@ export function buildBeginnerStepCue(
         : null
 
   if (step.phase === 'prep') {
+    if (coffee.method === 'mug') {
+      return {
+        badge: '第 1 步 · 杯子+热水就够',
+        headline: '只需一只耐热杯子把咖啡粉装好、烧好热水，完全不需要滤纸！',
+        deltaWaterText: null,
+        paceTip: '把咖啡粉直接舀进空马克杯里，水烧开晾约半分钟，点击下方大按钮就开始！',
+        simpleAction: step.instruction,
+      }
+    }
     return {
       badge: '第 1 步 · 轻松备料',
       headline: '先把粉、水和杯子准备好，点击下方大按钮就开始！',
@@ -149,6 +182,18 @@ export function buildBeginnerStepCue(
   }
 
   if (step.phase === 'bloom') {
+    if (coffee.method === 'mug') {
+      return {
+        badge: '热水直冲 · 免手法浸泡',
+        headline:
+          deltaMl > 0
+            ? `直接往杯里冲入约 ${deltaMl} ml 热水浸湿全部咖啡粉，静置安心浸泡`
+            : '直接往杯里冲入热水浸湿全部咖啡粉，静置等待香气释放',
+        deltaWaterText,
+        paceTip: '完全不用画圈控流！一次性把热水倒进杯子让粉全部湿透，泡着别搅动，等倒计时结束就好。',
+        simpleAction: step.instruction,
+      }
+    }
     const isFullImmersion =
       coffee.method === 'clever' ||
       coffee.method === 'frenchpress' ||
@@ -210,6 +255,15 @@ export function buildBeginnerStepCue(
   }
 
   if (step.phase === 'extract') {
+    if (coffee.method === 'mug') {
+      return {
+        badge: '轻晃破渣 · 自然沉粉',
+        headline: '轻晃杯子两圈（或用勺轻推浮粉），静待咖啡粉自然沉入杯底',
+        deltaWaterText,
+        paceTip: '破开表层浮粉壳后就不要再搅动了，吸饱水的咖啡粉会在 1 分钟内乖乖沉到杯底！',
+        simpleAction: step.instruction,
+      }
+    }
     return {
       badge: '静心萃取中',
       headline:
@@ -220,6 +274,16 @@ export function buildBeginnerStepCue(
             : '保持节奏稳定萃取精华咖啡液',
       deltaWaterText,
       paceTip: '跟着倒计时放松等待即可，最后 3 秒会有轻柔提示音提醒你。',
+      simpleAction: step.instruction,
+    }
+  }
+
+  if (coffee.method === 'mug') {
+    return {
+      badge: '最后一步 · 清亮直饮',
+      headline: '咖啡粉已稳稳沉在杯底，端起杯子慢饮上层清亮好咖啡！',
+      deltaWaterText,
+      paceTip: '端杯动作轻柔不摇晃杯底，喝到接近杯底最后一口沉粉处停口，全程干净顺滑不喝渣！',
       simpleAction: step.instruction,
     }
   }

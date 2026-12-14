@@ -10,6 +10,7 @@ import type {
 import {
   buildBeginnerRecipeSummary,
   buildBeginnerStepCue,
+  getPrepEquipmentCheckLabel,
   type BrewGuideMode,
 } from '../utils/beginnerGuide'
 import {
@@ -253,6 +254,8 @@ export function BrewStudio({
     setRating(5)
     setTastingNote('')
     setPrepChecks([])
+    setPrepExpanded(false)
+    setShowBeginnerSos(false)
     onBrewRestart()
   }, [coffee.steps, onBrewRestart])
 
@@ -681,7 +684,7 @@ export function BrewStudio({
                 type="button"
                 className="icon-pill-btn"
                 onClick={onOpenQuickFinder}
-                title="快速搜索 150 款馆藏换豆冲煮（⌘K / Ctrl+K）"
+                title={`快速搜索 ${COFFEE_EXHIBITS.length} 款馆藏换豆冲煮（⌘K / Ctrl+K）`}
               >
                 <SearchIcon size={14} />
                 <span>搜豆换杯</span>
@@ -1431,12 +1434,12 @@ export function BrewStudio({
                   {(isSimpleMode
                     ? [
                         { id: 'dose', label: `舀好 ${beginnerSummary.spoonText}` },
-                        { id: 'preheat', label: '备好杯具与滤纸/器具' },
+                        { id: 'preheat', label: getPrepEquipmentCheckLabel(coffee.method, true) },
                         { id: 'water', label: beginnerSummary.tempText },
                       ]
                     : [
                         { id: 'dose', label: `称取 ${scaled.doseGrams}g 粉` },
-                        { id: 'preheat', label: '温热杯具与器具' },
+                        { id: 'preheat', label: getPrepEquipmentCheckLabel(coffee.method, false) },
                         {
                           id: 'water',
                           label:

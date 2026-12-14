@@ -26,6 +26,11 @@ interface FlavorCuratorProps {
   onSelectInspect: (coffee: CoffeeExhibit) => void
   onStartBrew: (coffee: CoffeeExhibit) => void
   onOpenGallery: () => void
+  onOpenGalleryFiltered?: (filter: {
+    category: '全部' | DrinkCategory
+    equipment: EquipmentFilterId
+    temperature: 'all' | TemperatureStyle
+  }) => void
   archiveCount: number
   wishlistIds: Set<string>
   onToggleWishlist: (coffeeId: string) => void
@@ -102,6 +107,7 @@ export const FlavorCurator = memo(function FlavorCurator({
   onSelectInspect,
   onStartBrew,
   onOpenGallery,
+  onOpenGalleryFiltered,
   archiveCount,
   wishlistIds,
   onToggleWishlist,
@@ -363,6 +369,7 @@ export const FlavorCurator = memo(function FlavorCurator({
             <span className="beginner-starter-label">🌱 新手零失败第 1 杯：</span>
             <div className="beginner-starter-pills">
               {[
+                { id: 'brazil-cerrado-mug-steep', label: '马克杯免滤纸直冲' },
                 { id: 'rwanda-bourbon-clever', label: '聪明杯零翻车' },
                 { id: 'yunnan-puer-wildflower-honey', label: '云南百花蜜手冲' },
                 { id: 'costa-rica-french-press', label: '法压壶懒人泡' },
@@ -865,7 +872,17 @@ export const FlavorCurator = memo(function FlavorCurator({
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={onOpenGallery}
+              onClick={() => {
+                if (onOpenGalleryFiltered) {
+                  onOpenGalleryFiltered({
+                    category: preference.style === 'all' ? '全部' : preference.style,
+                    equipment: preference.equipment ?? 'all',
+                    temperature: preference.temperature,
+                  })
+                } else {
+                  onOpenGallery()
+                }
+              }}
             >
               前往展厅按条件精筛全部 {catalogCount} 款 →
             </button>

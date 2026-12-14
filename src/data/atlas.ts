@@ -786,6 +786,20 @@ export const COFFEE_TRIVIA_QUESTIONS: CoffeeTriviaQuestion[] = [
     explanation:
       '蜜处理（Honey Process）的“蜜”指咖啡樱桃剥皮后黏稠如蜜的果胶层，保留果胶在高原阳光下缓慢干燥，能赋予云南豆极高的花蜜甜感与顺滑茶韵。',
   },
+  {
+    id: 'q25',
+    category: '极简冲煮',
+    question: '在不用滤纸、只用「杯子 + 热水」的马克杯直冲（或专业杯测 Cupping）中，浸泡几分钟后轻晃或用勺推开表层浮粉壳，为什么咖啡粉就会自动沉入杯底？',
+    options: [
+      '杯壁会产生静电把咖啡粉吸到底部',
+      '咖啡粉原本被二氧化碳微气泡托浮在液面，破渣释放气体后，吸饱水的重粉粒便在重力下自然沉底',
+      '只有加入冰块才能让咖啡粉下沉',
+      '咖啡粉在 90°C 热水中会完全溶解消失',
+    ],
+    correctIndex: 1,
+    explanation:
+      '烘焙豆细胞内的二氧化碳在热水中形成微气泡将粉层托在液面形成“粉壳（Crust）”；轻晃或推破粉壳排出气体后，吸满水的咖啡颗粒密度大于水便会乖乖沉底，上层自然清亮顺口！',
+  },
 ]
 
 export const FLAVOR_WHEEL_FAMILIES: FlavorWheelFamily[] = [
@@ -929,6 +943,19 @@ export const BREW_TROUBLESHOOT_CASES: BrewTroubleshootCase[] = [
       { lever: '冷毛巾立刻止萃', action: '咖啡刚开始发白即将咕嘟喷气前立刻离火，湿冷毛巾包下壶底 5 秒终止余热。' },
     ],
     practiceExhibitId: 'italian-moka-pot',
+  },
+  {
+    id: 'mug-grounds',
+    symptom: '马克杯免滤纸直冲有浮粉、喝到咖啡渣',
+    englishTag: 'OPEN-MUG STEEP · 粉壳未破或水温偏低',
+    diagnosis: '表层含气粉壳没有被轻推破开，或研磨太细、端杯摇晃了杯底沉粉层。',
+    rootCause: '水温过低（<88°C）导致咖啡粉吸水慢一直漂浮、未做破渣静置步骤，或喝到杯底最后一口没有及时停口。',
+    fixes: [
+      { lever: '93–95°C 热水直冲', action: '水烧开静置 20–30 秒直接冲入杯中，充足热量能让咖啡粉快速吸饱水，沉降更彻底。' },
+      { lever: '破渣后静置 60 秒', action: '浸泡满时间后轻晃杯子两圈（或用汤匙轻推表面浮粉并撇去白沫），再静置 1 分钟让粉全沉底。' },
+      { lever: '留杯底最后 15ml 不喝', action: '选用白砂糖粗细的中度研磨，端杯轻缓慢饮，剩杯底薄薄一层沉粉时自然停口即可。' },
+    ],
+    practiceExhibitId: 'brazil-cerrado-mug-steep',
   },
 ]
 

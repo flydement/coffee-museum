@@ -23,6 +23,7 @@ import {
 } from '../utils/platform'
 import { FlavorRadar } from './FlavorRadar'
 import { CupEmblem } from './Icons'
+import { matchesCatalogQuery } from '../utils/search'
 
 interface TastingArchiveProps {
   records: SavedBrewRecord[]
@@ -117,16 +118,12 @@ export const TastingArchive = memo(function TastingArchive({
   const deferredArchiveSearch = useDeferredValue(archiveSearch)
 
   const filteredRecords = useMemo(() => {
-    const q = deferredArchiveSearch.trim().toLowerCase()
+    const q = deferredArchiveSearch.trim()
     return records.filter((rec) => {
       if (onlyFiveStar && rec.rating < 5) return false
       if (!q) return true
-      return (
-        rec.coffeeName.toLowerCase().includes(q) ||
-        rec.englishName.toLowerCase().includes(q) ||
-        rec.catalogNumber.toLowerCase().includes(q) ||
-        rec.tastingNote.toLowerCase().includes(q)
-      )
+      const haystack = `${rec.coffeeName} ${rec.englishName} ${rec.exhibitNo} ${rec.catalogNumber} ${rec.methodLabel} ${rec.flavorNotes.join(' ')} ${rec.tastingNote}`
+      return matchesCatalogQuery(haystack, q)
     })
   }, [deferredArchiveSearch, onlyFiveStar, records])
 
@@ -595,9 +592,10 @@ export const TastingArchive = memo(function TastingArchive({
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
             {[
+              { id: 'brazil-cerrado-mug-steep', label: '☕ 马克杯免滤纸直冲' },
               { id: 'colombia-pink-bourbon-clever', label: '🌱 聪明杯零翻车' },
               { id: 'yunnan-puer-wildflower-honey', label: '🍯 云南百花蜜手冲' },
-              { id: 'costa-rica-french-press', label: '☕ 法压壶懒人泡' },
+              { id: 'costa-rica-french-press', label: '🫖 法压壶懒人泡' },
             ].map((starter) => {
               const target = coffeeByIdMap.get(starter.id)
               if (!target) return null

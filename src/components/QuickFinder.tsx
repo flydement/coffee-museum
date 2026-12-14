@@ -19,6 +19,7 @@ type FlatRow =
   | { kind: 'shortcut'; item: MuseumShortcutItem }
 
 const QUICK_DISCOVERY_TAGS = [
+  '免滤纸',
   '新手友好',
   '雪莉桶',
   '云南百花蜜',
@@ -57,6 +58,7 @@ export const QuickFinder = memo(function QuickFinder({
   const [activeIndex, setActiveIndex] = useState(0)
   const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches())
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const modalRef = useRef<HTMLDivElement | null>(null)
   const listBodyRef = useRef<HTMLDivElement | null>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
 
@@ -152,6 +154,27 @@ export const QuickFinder = memo(function QuickFinder({
         onClose()
         return
       }
+      if (e.key === 'Tab' && modalRef.current) {
+        const focusables = Array.from(
+          modalRef.current.querySelectorAll<HTMLElement>(
+            'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        )
+        if (focusables.length > 0) {
+          const first = focusables[0]
+          const last = focusables[focusables.length - 1]
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault()
+            last.focus()
+            return
+          }
+          if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault()
+            first.focus()
+            return
+          }
+        }
+      }
       if (flatRows.length === 0) return
       if (e.key === 'ArrowDown') {
         e.preventDefault()
@@ -194,7 +217,7 @@ export const QuickFinder = memo(function QuickFinder({
         if (e.target === e.currentTarget) handleClose()
       }}
     >
-      <div className="quick-finder-modal">
+      <div ref={modalRef} className="quick-finder-modal">
         <div className="quick-finder-input-row">
           <SearchIcon size={18} />
           <input
@@ -207,7 +230,7 @@ export const QuickFinder = memo(function QuickFinder({
             aria-activedescendant={safeActiveIndex >= 0 ? `quick-finder-opt-${safeActiveIndex}` : undefined}
             aria-autocomplete="list"
             className="quick-finder-input"
-            placeholder="搜索 150 款咖啡展品、器具或产区（如 新手友好 / 雪莉桶 / 云南百花蜜 / 越南壶）…"
+            placeholder={`搜索 ${COFFEE_EXHIBITS.length} 款咖啡展品、器具或产区（如 免滤纸 / 新手友好 / 云南百花蜜 / 越南壶）…`}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)

@@ -1,3 +1,4 @@
+import { TOTAL_CATALOG_COUNT } from '../data/coffeesCore.ts'
 import type { AppView, AtlasSection, CoffeeExhibit } from '../types/coffee'
 import { getEquipmentGroupForMethod } from './equipment.ts'
 
@@ -24,7 +25,7 @@ export const MUSEUM_SHORTCUT_ITEMS: MuseumShortcutItem[] = [
     id: 'hall-gallery',
     kind: 'hall',
     title: '世界咖啡馆藏展厅',
-    subtitle: '150 款永久馆藏按器具 / 烘焙度检索与双豆对比',
+    subtitle: `${TOTAL_CATALOG_COUNT} 款永久馆藏按器具 / 烘焙度检索与双豆对比`,
     keywords: ['展厅', '全部', '清单', '对比', '器具', 'gallery'],
     view: 'gallery',
   },
@@ -32,8 +33,8 @@ export const MUSEUM_SHORTCUT_ITEMS: MuseumShortcutItem[] = [
     id: 'hall-studio',
     kind: 'hall',
     title: '沉浸式冲煮工坊',
-    subtitle: '14 种动态器具实时计时、虚拟秤重与语音播报',
-    keywords: ['冲煮', '计时器', '手冲', '拉花', 'studio', 'brew'],
+    subtitle: '15 种动态器具实时计时、虚拟秤重与语音播报',
+    keywords: ['冲煮', '计时器', '手冲', '拉花', '马克杯', '免滤纸', 'studio', 'brew'],
     view: 'studio',
   },
   {
@@ -49,8 +50,8 @@ export const MUSEUM_SHORTCUT_ITEMS: MuseumShortcutItem[] = [
     id: 'atlas-wheel',
     kind: 'atlas',
     title: '交互式风味轮与粉水比计算器',
-    subtitle: '风味博物 · 六大香气家族与 8 大冲煮品类粉水/咖啡因估算',
-    keywords: ['风味轮', '计算器', '粉水比', '咖啡因', '冰手冲', '爱乐压', '摩卡壶', 'wheel', 'ratio'],
+    subtitle: '风味博物 · 六大香气家族与 9 大冲煮品类粉水/咖啡因估算',
+    keywords: ['风味轮', '计算器', '粉水比', '咖啡因', '免滤纸', '马克杯', '冰手冲', '爱乐压', '摩卡壶', 'wheel', 'ratio'],
     view: 'atlas',
     atlasSection: 'wheel',
   },
@@ -189,16 +190,42 @@ const SEARCH_SYNONYMS: Record<string, string[]> = {
   酸奶: ['yogurt', '河内'],
   古巴: ['cubano', '焦糖油脂'],
   热沙: ['sand', '土耳其'],
-  新手: ['新手友好', '零翻车', '聪明杯'],
-  零失败: ['新手友好', '零翻车', '聪明杯'],
-  入门: ['新手友好'],
-  简单: ['新手友好', '零翻车'],
+  新手: ['新手友好', '零翻车', '聪明杯', '马克杯直冲'],
+  零失败: ['新手友好', '零翻车', '聪明杯', '马克杯直冲'],
+  入门: ['新手友好', '马克杯直冲'],
+  简单: ['新手友好', '零翻车', '马克杯直冲'],
   冰饮: ['冷饮', '冰'],
+  免滤纸: ['无滤纸', '不需要滤纸', '马克杯直冲', '杯泡'],
+  无滤纸: ['免滤纸', '不需要滤纸', '马克杯直冲', '杯泡'],
+  不需要滤纸: ['免滤纸', '无滤纸', '马克杯直冲', '杯泡'],
+  杯子: ['马克杯直冲', '杯子直冲', '杯泡', '免滤纸'],
+  杯子冲: ['马克杯直冲', '杯泡', '免滤纸'],
+  杯泡: ['马克杯直冲', 'tubruk', '免滤纸'],
+  马克杯: ['马克杯直冲', '免滤纸', '杯泡'],
+  杯测: ['杯测法', 'cupping', '免滤纸'],
+  懒人: ['马克杯直冲', '免滤纸', '新手友好', '聪明杯'],
+  零器具: ['马克杯直冲', '免滤纸'],
+  临沧: ['云南', '红蜜'],
+  爪哇: ['印尼', '印度尼西亚', 'tubruk', '古法杯泡'],
+  tubruk: ['爪哇', '古法杯泡', '免滤纸'],
 }
 
 function expandTokenAliases(token: string): string[] {
   const aliases = SEARCH_SYNONYMS[token]
   return aliases ? [token, ...aliases] : [token]
+}
+
+/**
+ * Shared multi-token AND + synonym matcher used by MuseumGallery & TastingArchive inline search bars.
+ */
+export function matchesCatalogQuery(haystack: string, rawQuery: string): boolean {
+  const q = rawQuery.trim().toLowerCase()
+  if (!q) return true
+  const lower = haystack.toLowerCase()
+  const tokens = q.split(/\s+/).filter(Boolean)
+  return tokens.every((token) =>
+    expandTokenAliases(token).some((alias) => lower.includes(alias))
+  )
 }
 
 interface IndexedExhibit {

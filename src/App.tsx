@@ -8,11 +8,14 @@ import type {
   AppView,
   AtlasSection,
   CoffeeExhibit,
+  DrinkCategory,
+  EquipmentFilterId,
   FlavorPreference,
   FlavorProfile,
   MuseumTheme,
   SavedBrewRecord,
   TasteCustomizePreset,
+  TemperatureStyle,
 } from './types/coffee'
 import { formatSeconds, setCafeAmbience, setSoundMuted } from './utils/platform'
 import { buildMuseumHash, parseMuseumHash } from './utils/router'
@@ -127,6 +130,17 @@ export default function App() {
   )
   const [brewSessionId, setBrewSessionId] = useState<number>(0)
   const [quickFinderOpen, setQuickFinderOpen] = useState(false)
+  const [galleryPreset, setGalleryPreset] = useState<{
+    key: number
+    category: '全部' | DrinkCategory
+    equipment: EquipmentFilterId
+    temperature: 'all' | TemperatureStyle
+  }>({
+    key: 0,
+    category: '全部',
+    equipment: 'all',
+    temperature: 'all',
+  })
 
   const [theme, setTheme] = useState<MuseumTheme>(() => loadTheme())
   const [ambienceOn, setAmbienceOn] = useState(false)
@@ -169,7 +183,6 @@ export default function App() {
 
   const [archive, setArchive] = useState<SavedBrewRecord[]>(() => loadArchive())
   const archiveRef = useRef<SavedBrewRecord[]>(archive)
-  archiveRef.current = archive
   const [wishlist, setWishlist] = useState<string[]>(() => loadWishlist())
   const [bestQuizScore, setBestQuizScore] = useState<number>(() => loadQuizBest())
 
@@ -203,6 +216,7 @@ export default function App() {
   ])
 
   useEffect(() => {
+    archiveRef.current = archive
     try {
       window.localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(archive))
     } catch {
@@ -507,7 +521,29 @@ export default function App() {
   const handleOpenQuickFinder = useCallback(() => setQuickFinderOpen(true), [])
   const handleCloseQuickFinder = useCallback(() => setQuickFinderOpen(false), [])
   const handleResetHome = useCallback(() => handleNavigate('curator'), [handleNavigate])
-  const handleOpenGallery = useCallback(() => handleNavigate('gallery'), [handleNavigate])
+  const handleOpenGallery = useCallback(() => {
+    setGalleryPreset((prev) => ({
+      key: prev.key + 1,
+      category: '全部',
+      equipment: 'all',
+      temperature: 'all',
+    }))
+    handleNavigate('gallery')
+  }, [handleNavigate])
+  const handleOpenGalleryFiltered = useCallback(
+    (filter: {
+      category: '全部' | DrinkCategory
+      equipment: EquipmentFilterId
+      temperature: 'all' | TemperatureStyle
+    }) => {
+      setGalleryPreset((prev) => ({
+        key: prev.key + 1,
+        ...filter,
+      }))
+      handleNavigate('gallery')
+    },
+    [handleNavigate]
+  )
   const handleGoArchive = useCallback(() => handleNavigate('archive'), [handleNavigate])
   const handleOpenTroubleshoot = useCallback(
     () => handleNavigate('atlas', 'troubleshoot'),
@@ -618,6 +654,7 @@ export default function App() {
                 onSelectInspect={handleInspectFromCurator}
                 onStartBrew={handleStartBrewDefault}
                 onOpenGallery={handleOpenGallery}
+                onOpenGalleryFiltered={handleOpenGalleryFiltered}
                 archiveCount={archive.length}
                 wishlistIds={wishlistIds}
                 onToggleWishlist={handleToggleWishlist}
@@ -626,12 +663,16 @@ export default function App() {
 
             {activeView === 'gallery' && (
               <MuseumGallery
+                key={galleryPreset.key}
                 inspectedCoffee={inspectedCoffee}
                 onInspect={setInspectedCoffee}
                 onStartBrew={handleStartBrew}
                 unlockedIds={unlockedIds}
                 wishlistIds={wishlistIds}
                 onToggleWishlist={handleToggleWishlist}
+                initialCategory={galleryPreset.category}
+                initialEquipment={galleryPreset.equipment}
+                initialTemperature={galleryPreset.temperature}
               />
             )}
 

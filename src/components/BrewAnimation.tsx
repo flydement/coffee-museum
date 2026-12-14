@@ -1501,6 +1501,173 @@ export const BrewAnimation = memo(function BrewAnimation({
     )
   }
 
+  // 11. Open-Mug Zero-Filter Direct Steep (Only Mug + Hot Water, Natural Grounds Settling)
+  if (coffee.method === 'mug') {
+    const isPrep = step.phase === 'prep'
+    const isSteeping = step.phase === 'bloom'
+    const isSettling = step.phase === 'extract' || step.phase === 'pour'
+    const isFinished = step.phase === 'finish'
+    const mugLiquidH = isPrep ? 0 : Math.round((fillPercent / 100) * 124)
+    const mugLiquidY = 236 - mugLiquidH
+    const settledBedH = isPrep
+      ? 18
+      : isSteeping
+        ? 10
+        : isSettling
+          ? Math.round(12 + stepProgress * 12)
+          : 24
+    const crustH = isSteeping ? 14 : isSettling ? Math.max(4, Math.round(13 * (1 - stepProgress * 0.7))) : 5
+
+    return (
+      <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="马克杯免滤纸直冲实时动态演示">
+        <defs>
+          <clipPath id={clipId('mug-body-clip')}>
+            <path d="M106 100 H214 V206 C214 224 200 236 182 236 H138 C120 236 106 224 106 206 Z" />
+          </clipPath>
+        </defs>
+
+        {/* Warm Wood Coaster */}
+        <rect x="84" y="240" width="152" height="10" rx="5" fill="#C9A87D" stroke="#6E4E34" strokeWidth="1.5" />
+
+        {/* Hot Water Kettle Spout Pouring Directly Into Open Mug (No Dripper / No Filter Paper) */}
+        {(isPrep || isSteeping) && (
+          <g
+            transform={activePour ? 'translate(-8, 6) rotate(-10 244 48)' : 'translate(0, 0)'}
+            style={{ transition: 'transform 0.5s ease' }}
+          >
+            <path
+              d="M280 54 C246 54, 226 32, 198 42 C184 47, 174 58, 165 63"
+              stroke="#9E5E32"
+              strokeWidth="8.5"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <path
+              d="M280 54 C246 54, 226 32, 198 42 C184 47, 174 58, 165 63"
+              stroke="#D9A36B"
+              strokeWidth="3"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <ellipse cx="286" cy="60" rx="19" ry="24" fill="#B56E3B" stroke="#5A341C" strokeWidth="2" />
+          </g>
+        )}
+
+        {activePour && (
+          <path
+            className="svg-pour-stream"
+            d={`M163 65 Q160 94 160 ${Math.max(114, mugLiquidY + 6)}`}
+            stroke="#D6E6EE"
+            strokeWidth="5.5"
+            strokeLinecap="round"
+            fill="none"
+          />
+        )}
+
+        {/* Sturdy Ceramic Mug Handle */}
+        <path
+          d="M214 122 H234 C247 122 256 132 256 146 V182 C256 196 247 206 234 206 H212"
+          stroke="#3E2A20"
+          strokeWidth="8.5"
+          strokeLinecap="round"
+          fill="none"
+        />
+        <path
+          d="M214 122 H234 C247 122 256 132 256 146 V182 C256 196 247 206 234 206 H212"
+          stroke="#EFE6D5"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          fill="none"
+        />
+
+        {/* Cutaway Translucent Ceramic Mug Body */}
+        <path
+          d="M106 100 H214 V206 C214 224 200 236 182 236 H138 C120 236 106 224 106 206 Z"
+          fill="rgba(252, 249, 243, 0.84)"
+          stroke="#3E2A20"
+          strokeWidth="2.6"
+          strokeLinejoin="round"
+        />
+
+        {/* Coffee Liquid, Floating Crust & Naturally Settling Grounds Inside Mug */}
+        <g clipPath={`url(#${clipId('mug-body-clip')})`}>
+          {mugLiquidH > 0 && (
+            <rect
+              x="102"
+              y={mugLiquidY}
+              width="116"
+              height={mugLiquidH + 10}
+              fill={liquid}
+              opacity={isFinished ? 0.94 : 0.9}
+              style={{ transition: 'y 0.45s linear, height 0.45s linear' }}
+            />
+          )}
+
+          {/* Top Golden Crust (during bloom) -> Delicate Natural Oil Sheen (after settling) */}
+          {mugLiquidH > 18 && (
+            <rect
+              x="102"
+              y={mugLiquidY}
+              width="116"
+              height={crustH}
+              fill={crema}
+              opacity={isFinished ? 0.72 : 0.92}
+              style={{ transition: 'y 0.45s linear, height 0.4s ease, opacity 0.4s ease' }}
+            />
+          )}
+
+          {/* Aromatic Degassing Bubbles on Crust During Hot-Water Steep */}
+          {step.isBlooming && mugLiquidH > 20 && (
+            <g>
+              <circle className="svg-bloom-bubble" cx="138" cy={mugLiquidY + 8} r="5" fill="#F3CCA0" />
+              <circle className="svg-bloom-bubble" cx="160" cy={mugLiquidY + 6} r="6.5" fill="#F7DAB5" />
+              <circle className="svg-bloom-bubble" cx="182" cy={mugLiquidY + 9} r="4.8" fill="#F3CCA0" />
+            </g>
+          )}
+
+          {/* Gently Sinking Coffee Particles During Crust-Break & Settling Step */}
+          {isSettling && (
+            <g fill="#2D150A" opacity={Math.max(0.2, 0.75 - stepProgress * 0.5)}>
+              <circle cx="134" cy={142 + Math.round(stepProgress * 56)} r="2.3" />
+              <circle cx="152" cy={134 + Math.round(stepProgress * 64)} r="2.6" />
+              <circle cx="168" cy={148 + Math.round(stepProgress * 52)} r="2.2" />
+              <circle cx="186" cy={138 + Math.round(stepProgress * 60)} r="2.4" />
+              <circle cx="144" cy={162 + Math.round(stepProgress * 44)} r="2" />
+              <circle cx="176" cy={166 + Math.round(stepProgress * 40)} r="2.1" />
+            </g>
+          )}
+
+          {/* Dry Grounds (Prep) or Settled Compact Grounds Bed at Mug Bottom */}
+          <rect
+            x="104"
+            y={236 - settledBedH}
+            width="112"
+            height={settledBedH + 4}
+            rx="4"
+            fill="#34190C"
+            opacity="0.9"
+            style={{ transition: 'y 0.45s ease, height 0.45s ease' }}
+          />
+          <ellipse
+            cx="160"
+            cy={236 - settledBedH}
+            rx="54"
+            ry="4"
+            fill="#562B16"
+            opacity="0.85"
+            style={{ transition: 'cy 0.45s ease' }}
+          />
+        </g>
+
+        {/* Handcrafted Ceramic Rim Band & Highlight */}
+        <line x1="106" y1="106" x2="214" y2="106" stroke={accent} strokeWidth="2.4" opacity="0.55" />
+        <line x1="116" y1="116" x2="116" y2="212" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.55" />
+
+        <SteamCurls show={step.hasSteam} y={84} />
+      </svg>
+    )
+  }
+
   // 7. Classic Octagonal Moka Pot
   const upperFill = Math.round((fillPercent / 100) * 66)
   return (

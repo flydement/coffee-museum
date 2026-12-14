@@ -319,6 +319,43 @@ export const CupEmblem = memo(function CupEmblem({
     )
   }
 
+  if (method === 'mug') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path
+          d="M9.5 12.5H26.5V28C26.5 31.038 24.038 33.5 21 33.5H15C11.962 33.5 9.5 31.038 9.5 28V12.5Z"
+          fill="#FCF9F3"
+          stroke="#3E2A20"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M10.5 17.5H25.5V28C25.5 30.485 23.485 32.5 21 32.5H15C12.515 32.5 10.5 30.485 10.5 28V17.5Z"
+          fill={liquid}
+        />
+        <rect x="10.5" y="17" width="15" height="2.6" rx="1" fill={crema} />
+        <path
+          d="M11 29.5H25C24.5 31.3 22.9 32.5 21 32.5H15C13.1 32.5 11.5 31.3 11 29.5Z"
+          fill="#2E160B"
+          opacity="0.72"
+        />
+        <path
+          d="M26.5 15.5H30C31.9 15.5 33.2 16.9 33.2 18.8V23.5C33.2 25.4 31.9 26.8 30 26.8H26.5"
+          stroke="#3E2A20"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        <path
+          d="M14.5 9.5C14.5 8 15.8 7.5 15.5 6M20.5 9.5C20.5 8 21.8 7.5 21.5 6"
+          stroke="#B88446"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <path d="M7 35.5H29" stroke="#B88446" strokeWidth="1.9" strokeLinecap="round" />
+      </svg>
+    )
+  }
+
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
       <path d="M8 14H27V22C27 27.523 22.523 32 17 32C11.477 32 8 27.523 8 22V14Z" fill={liquid} stroke="#3E2A20" strokeWidth="1.8" />

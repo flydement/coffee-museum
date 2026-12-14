@@ -13,6 +13,7 @@ export type BrewMethod =
   | 'turkish'
   | 'phin'
   | 'clever'
+  | 'mug'
 
 export type DrinkCategory = '手冲黑咖' | '意式奶咖' | '冰爽特调' | '复古器具'
 
@@ -105,6 +106,7 @@ export interface CoffeeExhibit {
 
 export type EquipmentFilterId =
   | 'all'
+  | 'mug'
   | 'pourover'
   | 'espresso-machine'
   | 'phin'

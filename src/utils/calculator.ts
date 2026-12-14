@@ -1,4 +1,5 @@
 export type BrewCalcStyleId =
+  | 'mug-steep'
   | 'pourover'
   | 'iced-pourover'
   | 'immersion'
@@ -61,6 +62,23 @@ export const BEAN_CAFFEINE_OPTIONS: BeanCaffeineOption[] = [
 ]
 
 export const BREW_CALC_PRESETS: BrewCalcPreset[] = [
+  {
+    id: 'mug-steep',
+    label: '马克杯免滤纸直冲（仅杯子+热水）',
+    shortLabel: '马克杯直冲',
+    ratioHint: '1:14 – 1:18（免滤纸）',
+    minDose: 10,
+    maxDose: 30,
+    defaultDose: 15,
+    minSecond: 14,
+    maxSecond: 18,
+    stepSecond: 0.5,
+    defaultSecond: 16,
+    secondMode: 'ratio',
+    tempGuide: '92 – 95°C 热水直冲入杯 · 浸泡后轻晃破渣静置沉粉',
+    grindGuide: '中度研磨 · 普通白砂糖颗粒（约 720μm，易沉底不漂浮）',
+    mgPerGramArabica: 9.4,
+  },
   {
     id: 'pourover',
     label: '热手冲 V60 / Chemex',
@@ -323,6 +341,25 @@ export function calculateBrewMetrics(
   const totalWater = Math.round(clampedDose * clampedSecond)
   const netYield = Math.max(0, Math.round(totalWater - clampedDose * (styleId === 'moka-phin' ? 1.5 : 2)))
 
+  if (styleId === 'mug-steep') {
+    const sippableYield = Math.max(0, netYield - 15)
+    const mugBadge =
+      clampedSecond <= 15 ? '浓醇油脂杯泡（免滤纸）' : '清亮杯测直冲（免滤纸）'
+    return {
+      preset,
+      beanOption,
+      clampedDose,
+      clampedSecond,
+      primaryMetricLabel: '建议杯内直冲热水量',
+      primaryMetricValue: `${totalWater} ml`,
+      secondaryMetricLabel: '留底沉粉后净可饮量',
+      secondaryMetricValue: `${sippableYield} ml`,
+      styleBadge: mugBadge,
+      estCaffeineMg,
+      dailyPct,
+    }
+  }
+
   if (styleId === 'pourover') {
     const bloomWater = Math.round(clampedDose * 2.2)
     const strength =
@@ -404,6 +441,7 @@ export function calculateBrewMetrics(
 }
 
 export const CALC_STYLE_PRACTICE_IDS: Record<BrewCalcStyleId, [string, string]> = {
+  'mug-steep': ['brazil-cerrado-mug-steep', 'yunnan-red-honey-mug-steep'],
   pourover: ['yunnan-puer-wildflower-honey', 'honduras-sherry-cask-v60'],
   'iced-pourover': ['colombia-pink-bourbon-iced', 'taiwan-alishan-geisha-v60'],
   immersion: ['sumatra-mandheling-frenchpress', 'jamaica-blue-mountain-syphon'],

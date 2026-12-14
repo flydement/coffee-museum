@@ -130,7 +130,7 @@ export const CURATOR_SCENARIOS: {
   },
 ]
 
-export const TOTAL_CATALOG_COUNT = 150
+export const TOTAL_CATALOG_COUNT = 154
 
 export const CORE_COFFEE_EXHIBITS: CoffeeExhibit[] = [
   {
@@ -6007,6 +6007,102 @@ export const CORE_COFFEE_EXHIBITS: CoffeeExhibit[] = [
         baristaTip: '倒完不要把最后 15ml 壶底沉淀全部倒净，整杯都会保持令人惊艳的洁净醇厚！',
         visualLevel: 96,
         isPouring: true,
+        hasSteam: true,
+      },
+    ],
+  },
+  {
+    id: 'brazil-cerrado-mug-steep',
+    exhibitNo: 'EXH-151',
+    name: '马克杯免滤纸直冲 · 巴西喜拉朵坚果杯泡',
+    englishName: 'Brazil Cerrado Open-Mug Steep',
+    subtitle: '零滤纸、零滤杯：只需一只杯子与热水，静置自然沉粉即可品饮烤榛果与牛奶巧克力醇香',
+    category: '手冲黑咖',
+    method: 'mug',
+    methodLabel: '马克杯免滤纸直冲',
+    temperature: '热饮',
+    roast: '中烘',
+    roastValue: 3,
+    origin: '巴西 · 米纳斯吉拉斯喜拉朵高原',
+    altitude: '1,050 – 1,250 m',
+    process: '高原树上自然干果日晒',
+    storyYear: 'SCA Cupping · 寻豆师零器具马克杯直冲法',
+    curatorNote:
+      '没有滤纸、没有滤杯甚至没有手冲壶，也能冲出专业级好咖啡！源自国际寻豆师杯测法（Cupping）与世界冠军推崇的敞口杯浸泡原理：只需把咖啡粉倒进日常马克杯、直接冲入热水，4 分钟后轻晃破开表层浮粉，吸饱水的咖啡粉便会乖乖沉入杯底，留下一杯油脂丰润、充满烤榛果与牛奶巧克力甜香的清亮黑咖。',
+    flavorProfile: {
+      acidity: 32,
+      sweetness: 86,
+      body: 82,
+      bitterness: 40,
+      aroma: 80,
+    },
+    flavorNotes: ['烤榛果奶油', '牛奶巧克力', '太妃焦糖甜', '零滤纸天然油脂'],
+    moodTags: ['坚果焦糖'],
+    palette: {
+      liquid: '#5C3118',
+      crema: '#CE9658',
+      accent: '#A66A38',
+    },
+    recipe: {
+      doseGrams: 15,
+      waterMl: 240,
+      waterTempC: 93,
+      grindLevel: 6,
+      grindDesc: '中度研磨 · 普通白砂糖颗粒（约 720μm，易自然沉底）',
+      ratioLabel: '1 : 16（杯内直冲免滤纸）',
+      totalTimeLabel: '4 分钟浸泡沉粉',
+      difficulty: '新手友好',
+    },
+    equipment: ['耐热马克杯 / 陶瓷杯 (250–300ml)', '烧水壶或饮水机热水（无需滤纸与滤杯）'],
+    steps: [
+      {
+        id: 'prep',
+        title: '空杯直接投粉 · 无需任何滤纸与滤杯',
+        phase: 'prep',
+        durationSec: 0,
+        targetWaterMl: 0,
+        instruction:
+          '准备一只日常耐热马克杯或厚壁陶瓷杯，直接向空杯倒入 15g 中度研磨咖啡粉；水烧开后静置约 30 秒至 93°C（茶水间饮水机热水亦可直接使用）。',
+        baristaTip: '真正的“杯子+热水”极简冲法：白砂糖粗细的中度研磨最容易在浸泡后完整沉入杯底！',
+        visualLevel: 14,
+        hasSteam: true,
+      },
+      {
+        id: 'bloom',
+        title: '热水直冲入杯 · 免手法全浸泡 2 分 30 秒',
+        phase: 'bloom',
+        durationSec: 150,
+        targetWaterMl: 240,
+        instruction:
+          '完全不用讲究画圈控流，直接往马克杯中一次性冲入 240ml 热水，让水流自然把咖啡粉全部翻滚浸湿；随后切勿频繁搅拌，静置等待液面结出一层金棕色香气粉壳。',
+        baristaTip: '水刚烧开晾半分钟就冲，充足热量能帮咖啡粉迅速排气吸饱水，后续沉底更彻底。',
+        visualLevel: 82,
+        isPouring: true,
+        isBlooming: true,
+        hasSteam: true,
+      },
+      {
+        id: 'settle',
+        title: '轻晃破开粉壳 · 静置 60 秒让咖啡粉沉底',
+        phase: 'extract',
+        durationSec: 60,
+        targetWaterMl: 240,
+        instruction:
+          '握住杯柄在桌面轻轻晃动两圈（或用普通勺背轻推液面浮粉并撇去浅色浮沫），原本浮在表层的咖啡粉会像雪花般自然沉向杯底，静待 60 秒让汤体彻底清亮。',
+        baristaTip: '破渣后再静置 1 分钟是“无滤纸也不喝到渣”的核心秘诀，越接近 60°C 甜感越圆润！',
+        visualLevel: 86,
+        hasSteam: true,
+      },
+      {
+        id: 'finish',
+        title: '端杯慢饮上层清液 · 留杯底最后一口不喝',
+        phase: 'finish',
+        durationSec: 20,
+        targetWaterMl: 240,
+        instruction:
+          '此时咖啡粉已紧实沉在杯底，上层是未经滤纸削减的丝滑榛果巧克力黑咖！直接端起杯子轻柔慢饮，喝到距杯底约 15ml 沉粉处自然停口即可。',
+        baristaTip: '端杯与放下时动作轻缓不摇晃杯底，整杯从第一口到最后一口都干净顺滑！',
+        visualLevel: 94,
         hasSteam: true,
       },
     ],

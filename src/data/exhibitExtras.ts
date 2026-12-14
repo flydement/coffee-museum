@@ -307,6 +307,11 @@ export const EXHIBIT_EXTRAS: Record<string, ExhibitEditorialExtra> = {
     tastingWindow: '滤压静置后趁 64°C 细品天然脂质包裹的黑巧与甜雪松尾韵',
     fortune: '沉淀越久越显醇厚，你的耐心与积累正在悄然开花结果。',
   },
+  'brazil-cerrado-mug-steep': {
+    pairing: '黄油曲奇 / 原味烤吐司 / 坚果能量棒',
+    tastingWindow: '沉粉后微凉至 60°C 直接端杯慢饮，留杯底最后一口沉渣不喝',
+    fortune: '删繁就简亦能香气满盈——一只杯子一壶热水，足以开启从容好状态。',
+  },
   ...EXPANSION_EXHIBIT_EXTRAS,
 }
 

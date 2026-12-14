@@ -26,6 +26,7 @@ import {
   TASTE_PRESET_OPTIONS,
 } from '../utils/platform'
 import { buildShareUrl } from '../utils/router'
+import { matchesCatalogQuery } from '../utils/search'
 import { FlavorRadar } from './FlavorRadar'
 import { BookmarkHeartIcon, CupEmblem } from './Icons'
 
@@ -40,6 +41,9 @@ interface MuseumGalleryProps {
   unlockedIds: Set<string>
   wishlistIds: Set<string>
   onToggleWishlist: (coffeeId: string) => void
+  initialCategory?: '全部' | DrinkCategory
+  initialEquipment?: EquipmentFilterId
+  initialTemperature?: 'all' | TemperatureStyle
 }
 
 const CATEGORIES: ('全部' | DrinkCategory)[] = [
@@ -75,18 +79,9 @@ const STATIC_CATEGORY_COUNTS: Record<'全部' | DrinkCategory, number> = (() => 
 })()
 
 const STATIC_EQUIPMENT_COUNTS: Record<EquipmentFilterId, number> = (() => {
-  const counts: Record<EquipmentFilterId, number> = {
-    all: COFFEE_EXHIBITS.length,
-    pourover: 0,
-    'espresso-machine': 0,
-    phin: 0,
-    frenchpress: 0,
-    'cold-bar': 0,
-    moka: 0,
-    syphon: 0,
-    clever: 0,
-    aeropress: 0,
-    turkish: 0,
+  const counts = { all: COFFEE_EXHIBITS.length } as Record<EquipmentFilterId, number>
+  for (const group of EQUIPMENT_FILTER_GROUPS) {
+    counts[group.id] = 0
   }
   for (const c of COFFEE_EXHIBITS) {
     counts[getEquipmentGroupForMethod(c.method).id] += 1
@@ -105,6 +100,8 @@ const GALLERY_SEARCH_INDEX = COFFEE_EXHIBITS.map((coffee) => {
     coffee.subtitle,
     coffee.roast,
     coffee.category,
+    coffee.temperature,
+    coffee.recipe.difficulty,
     coffee.methodLabel,
     equipGroup.label,
     ...coffee.flavorNotes,
@@ -127,11 +124,14 @@ export const MuseumGallery = memo(function MuseumGallery({
   unlockedIds,
   wishlistIds,
   onToggleWishlist,
+  initialCategory = '全部',
+  initialEquipment = 'all',
+  initialTemperature = 'all',
 }: MuseumGalleryProps) {
-  const [category, setCategory] = useState<'全部' | DrinkCategory>('全部')
-  const [equipmentFilter, setEquipmentFilter] = useState<EquipmentFilterId>('all')
+  const [category, setCategory] = useState<'全部' | DrinkCategory>(initialCategory)
+  const [equipmentFilter, setEquipmentFilter] = useState<EquipmentFilterId>(initialEquipment)
   const [roastFilter, setRoastFilter] = useState<RoastFilter>('all')
-  const [tempFilter, setTempFilter] = useState<'all' | TemperatureStyle>('all')
+  const [tempFilter, setTempFilter] = useState<'all' | TemperatureStyle>(initialTemperature)
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all')
   const [sortBy, setSortBy] = useState<SortOption>('default')
   const [onlyWishlist, setOnlyWishlist] = useState(false)
@@ -187,7 +187,7 @@ export const MuseumGallery = memo(function MuseumGallery({
       if (roastFilter === 'light' && c.roastValue > 2) continue
       if (roastFilter === 'medium' && c.roastValue !== 3) continue
       if (roastFilter === 'dark' && c.roastValue < 4) continue
-      if (q && !entry.searchBlob.includes(q)) continue
+      if (q && !matchesCatalogQuery(entry.searchBlob, q)) continue
       list.push(c)
     }
 
@@ -342,7 +342,7 @@ export const MuseumGallery = memo(function MuseumGallery({
               id="gallery-search-input"
               type="search"
               className="search-input"
-              placeholder="搜豆名、产区或器具（雪莉桶 / 越南壶）"
+              placeholder="搜豆名、产区或器具（免滤纸 / 雪莉桶 / 越南壶）"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -1332,7 +1332,7 @@ function SpecimenModal({
                 SIMILAR PALATE · 同好风味延展推荐
               </span>
               <span style={{ fontSize: '0.75rem', color: 'var(--espresso-600)' }}>
-                按五维风味距离从 150 款馆藏精选
+                按五维风味距离从 {COFFEE_EXHIBITS.length} 款馆藏精选
               </span>
             </div>
             <div className="similar-exhibits-grid">
