@@ -1,6 +1,6 @@
 # 拾光咖啡博物馆 · Atelier Café Museum (v7.0 · V2 分支)
 
-线上体验地址：**https://flydement.github.io/coffee-museum/**
+线上体验地址（V2 开发版）：**https://flydement.github.io/coffee-museum/V2/**
 
 一套代码同时覆盖 **Web / PWA、PC 桌面端（Electron）与移动端 App（Capacitor iOS / Android）** 的精品咖啡风味策展与沉浸式冲煮工坊。
 
