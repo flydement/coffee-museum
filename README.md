@@ -66,6 +66,9 @@ src/
 
 `.github/workflows/deploy-pages.yml` 在 `main` 与 `V2` 分支 push 时运行：lint → test → build → 发布到 GitHub Pages。
 
+> 注意：`github-pages` Environment 的 **Deployment branches** 白名单需同时包含 `main` 与 `V2`，
+> 否则 `actions/deploy-pages` 会以 “Branch not allowed” 拒绝部署（Settings → Environments → github-pages）。
+
 ## 多端打包指南
 
 ### 1. PC 桌面客户端（Windows / macOS / Linux · Electron）
