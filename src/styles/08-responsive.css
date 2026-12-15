@@ -13,11 +13,6 @@
 }
 
 @media (max-width: 1060px) {
-  .hero-exhibition {
-    grid-template-columns: 1fr;
-    padding: 26px;
-  }
-
   .curator-layout,
   .studio-grid,
   .ceremony-card,
@@ -191,7 +186,6 @@
 }
 
 @media (max-width: 760px) {
-  .hero-caption-badge,
   .filter-row-divider {
     display: none;
   }
@@ -215,7 +209,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .hero-exhibition,
   .coach-card,
   .stage-card,
   .ceremony-card,
@@ -372,4 +365,11 @@
   .brand-title {
     font-size: 0.94rem;
   }
+}
+
+@media (max-width: 350px) {
+  .masthead-inner { padding-inline: 8px; gap: 4px; }
+  .header-right-actions { gap: 3px; }
+  .brand-mark { gap: 5px; }
+  .brand-title { font-size: .84rem; letter-spacing: 0; }
 }

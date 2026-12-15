@@ -1,9 +1,60 @@
 /* ==================== v2.0 Curatorial Interactive Modules ==================== */
+.scenario-result,
+.scenario-result > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.scenario-heading {
+  position: relative;
+  min-height: 38px;
+  margin-bottom: 14px;
+}
+
+.scenario-heading h2 {
+  position: absolute;
+  top: 3px;
+  font: 700 1.45rem/1.4 var(--font-serif);
+  margin: 0;
+}
+
+.scenario-result {
+  scroll-margin-bottom: 16px;
+  border-block: 1px solid var(--border-brass);
+  padding: 12px 0;
+  margin-bottom: 28px;
+}
+
+.scenario-result > div { justify-content: start; flex-wrap: wrap; }
+.scenario-result button:not(.btn) {
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  color: var(--espresso-950);
+  font: 700 1rem/1.45 var(--font-serif);
+}
+
+.scenario-result .btn { flex: none; }
+
+@media (max-width: 880px) {
+  .scenario-result { scroll-margin-bottom: calc(var(--mobile-nav-height) + 24px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 600px) {
+  .scenario-result > div { gap: 4px; flex-direction: column; align-items: start; }
+  .scenario-result button:not(.btn) { font-size: .9rem; text-wrap: balance; }
+  .scenario-result .btn { padding: 10px 12px; }
+  .scenario-heading h2 { font-size: 1.22rem; }
+}
+
 .scenario-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 28px;
+  margin-bottom: 16px;
 }
 
 .scenario-card {
@@ -15,9 +66,18 @@
   box-shadow: var(--shadow-soft);
   transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 12px;
 }
+
+.scenario-card svg {
+  flex-shrink: 0;
+  color: var(--brass-700);
+}
+
+.scenario-card:nth-child(4n+2) svg { color: var(--cherry-600); }
+.scenario-card:nth-child(4n+3) svg { color: var(--sage-600); }
+.scenario-card:nth-child(4n) svg { color: var(--espresso-600); }
 
 .scenario-card:hover {
   transform: translateY(-2px);
@@ -37,6 +97,8 @@
 }
 
 .scenario-card-sub {
+  display: block;
+  margin-top: 4px;
   font-size: 0.75rem;
   color: var(--espresso-600);
   line-height: 1.35;
@@ -321,25 +383,6 @@
 
 .view-enter {
   animation: viewEnter 0.24s ease-out;
-}
-
-.daily-featured-strip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
-  background: var(--paper-bg);
-  border: 1px solid var(--border-brass);
-  margin-bottom: 20px;
-}
-
-.daily-featured-name {
-  font-family: var(--font-serif);
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--espresso-950);
 }
 
 .roast-dots {

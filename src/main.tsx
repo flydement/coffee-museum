@@ -9,6 +9,10 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>
 )
 
+// Keep the first render independent of remote font availability.
+const fonts = document.querySelector<HTMLLinkElement>('#museum-fonts')
+if (fonts) fonts.media = 'all'
+
 if (
   'serviceWorker' in navigator &&
   window.location.protocol.startsWith('http') &&

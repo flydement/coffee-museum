@@ -16,8 +16,11 @@ import type {
   TemperatureStyle,
 } from '../types/coffee'
 import { EQUIPMENT_FILTER_GROUPS, matchesEquipmentFilter } from '../utils/equipment'
-import { acquireModalScrollLock, playGentleChime, scoreExhibitMatch } from '../utils/platform'
-import { BookmarkHeartIcon, CupEmblem } from './Icons'
+import { playGentleChime, scoreExhibitMatch } from '../utils/platform'
+import { useDialogFocus } from '../utils/useDialogFocus'
+import { ExhibitionCarousel } from './ExhibitionCarousel'
+import { ScenarioIcon } from './ScenarioIcon'
+import { BookmarkHeartIcon, CupEmblem, KettleIcon, GalleryIcon } from './Icons'
 
 interface FlavorCuratorProps {
   exhibits?: CoffeeExhibit[]
@@ -59,45 +62,6 @@ const BLINDBOX_SCOPES: ('全部' | DrinkCategory)[] = [
   '复古器具',
 ]
 
-const HERO_EXHIBITION_SLIDES = [
-  {
-    id: 'pour-over',
-    src: './images/coffee-museum-hero.jpg',
-    caption: '常设展 · 01 — 萃取器具与风味地图',
-    badge: 'V60 · LATTE',
-    alt: '拾光咖啡博物馆常设展 01：手冲铜壶、玻璃滤杯、拉花陶瓷杯与咖啡果枝',
-  },
-  {
-    id: 'espresso-moka',
-    src: './images/exhibition-espresso-moka.jpg',
-    caption: '常设展 · 02 — 意式浓缩与复古摩卡馆',
-    badge: '9 BAR · MOKA',
-    alt: '拾光咖啡博物馆常设展 02：八角复古摩卡壶、双流意式浓缩手柄与咖啡樱桃枝',
-  },
-  {
-    id: 'coldbrew-iced',
-    src: './images/exhibition-coldbrew-iced.jpg',
-    caption: '常设展 · 03 — 京都冰滴与柑橘特调馆',
-    badge: 'COLD DRIP · CITRUS',
-    alt: '拾光咖啡博物馆常设展 03：京都慢萃冰滴塔、球冰冷萃与鲜橙迷迭香特调',
-  },
-  {
-    id: 'syphon-kissaten',
-    src: './images/exhibition-syphon-kissaten.jpg',
-    caption: '常设展 · 04 — 昭和吃茶与虹吸真空剧场',
-    badge: 'SIPHON · KISSATEN',
-    alt: '拾光咖啡博物馆常设展 04：玻璃虹吸真空壶、酒精灯、昭和吃茶馆木质吧台与香料咖啡枝',
-  },
-  {
-    id: 'turkish-atlas',
-    src: './images/exhibition-turkish-atlas.jpg',
-    caption: '常设展 · 05 — 千年铜壶与世界咖啡种植带',
-    badge: 'CEZVE · HERITAGE',
-    alt: '拾光咖啡博物馆常设展 05：手工锻打土耳其铜壶、复古手摇磨豆机、绿豆蔻与世界咖啡地图',
-  },
-] as const
-
-const HERO_SLIDE_INTERVAL_MS = 4500
 const TOTAL_BREW_METHODS = new Set(CORE_COFFEE_EXHIBITS.map((c) => c.method)).size
 
 export const FlavorCurator = memo(function FlavorCurator({
@@ -112,6 +76,7 @@ export const FlavorCurator = memo(function FlavorCurator({
   wishlistIds,
   onToggleWishlist,
 }: FlavorCuratorProps) {
+  const resultRef = useRef<HTMLDivElement>(null)
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null)
   const [showMoreMatches, setShowMoreMatches] = useState(false)
   const [blindBoxOpen, setBlindBoxOpen] = useState(false)
@@ -122,95 +87,20 @@ export const FlavorCurator = memo(function FlavorCurator({
   const drawTimerRef = useRef<number | null>(null)
   const catalogCount = Math.max(TOTAL_CATALOG_COUNT, exhibits.length)
 
-  // Seamless infinite hero artwork carousel state
-  const [slideTrackIdx, setSlideTrackIdx] = useState(0)
-  const [slideAnimate, setSlideAnimate] = useState(true)
-  const [carouselPaused, setCarouselPaused] = useState(false)
-  const [tabHidden, setTabHidden] = useState(false)
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
-    typeof window !== 'undefined' &&
-    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-  )
-  const touchStartXRef = useRef<number | null>(null)
-
-  const slideCount = HERO_EXHIBITION_SLIDES.length
-  const activeSlideIdx = slideTrackIdx % slideCount
-  const activeSlide = HERO_EXHIBITION_SLIDES[activeSlideIdx]
-  const carouselTrackSlides = useMemo(
-    () => [...HERO_EXHIBITION_SLIDES, HERO_EXHIBITION_SLIDES[0]],
-    []
-  )
-
-  useEffect(() => {
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    if (!mq) return
-    const onMotionChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches)
-    mq.addEventListener('change', onMotionChange)
-    return () => mq.removeEventListener('change', onMotionChange)
-  }, [])
-
-  useEffect(() => {
-    const onVisibility = () => setTabHidden(document.visibilityState === 'hidden')
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [])
-
-  useEffect(() => {
-    if (carouselPaused || tabHidden || prefersReducedMotion) return
-    const timer = window.setInterval(() => {
-      setSlideAnimate(true)
-      setSlideTrackIdx((prev) => (prev >= slideCount ? 1 : prev + 1))
-    }, HERO_SLIDE_INTERVAL_MS)
-    return () => window.clearInterval(timer)
-  }, [carouselPaused, prefersReducedMotion, slideCount, tabHidden])
-
-  const handleSlideTransitionEnd = () => {
-    if (slideTrackIdx === slideCount) {
-      setSlideAnimate(false)
-      setSlideTrackIdx(0)
-    }
-  }
-
-  const handleStepSlide = (delta: 1 | -1) => {
-    if (prefersReducedMotion) {
-      setSlideAnimate(false)
-      setSlideTrackIdx((prev) => (prev + delta + slideCount) % slideCount)
-      return
-    }
-    setSlideAnimate(true)
-    setSlideTrackIdx((prev) => {
-      const normalized = prev % slideCount
-      if (delta === 1) return normalized + 1
-      return normalized === 0 ? slideCount - 1 : normalized - 1
-    })
-  }
-
-  const handleJumpSlide = (targetIndex: number) => {
-    setSlideAnimate(!prefersReducedMotion)
-    setSlideTrackIdx(targetIndex)
-  }
-
   const dailyCoffee = useMemo(
     () => CORE_COFFEE_EXHIBITS[getDailyFeaturedIndex(CORE_COFFEE_EXHIBITS.length)],
     []
   )
 
-  useEffect(() => {
-    return () => {
-      if (drawTimerRef.current) window.clearTimeout(drawTimerRef.current)
-    }
-  }, [])
+  const blindBoxRef = useDialogFocus({
+    open: blindBoxOpen,
+    onEscape: () => setBlindBoxOpen(false),
+  })
 
   useEffect(() => {
     if (!blindBoxOpen) return
-    const releaseScrollLock = acquireModalScrollLock()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setBlindBoxOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
     return () => {
-      releaseScrollLock()
-      window.removeEventListener('keydown', onKey)
+      if (drawTimerRef.current !== null) window.clearTimeout(drawTimerRef.current)
     }
   }, [blindBoxOpen])
 
@@ -264,6 +154,10 @@ export const FlavorCurator = memo(function FlavorCurator({
 
   const handleApplyScenario = (scenarioId: string, pref: FlavorPreference) => {
     setActiveScenarioId(scenarioId)
+    resultRef.current?.scrollIntoView({
+      block: 'nearest',
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
     onChangePreference({ ...pref, equipment: preference.equipment ?? 'all' })
     playGentleChime('tick')
   }
@@ -298,7 +192,13 @@ export const FlavorCurator = memo(function FlavorCurator({
       drawTimerRef.current = window.setTimeout(spin, 65 + step * 18)
     }
 
-    spin()
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setDrawnCoffee(target)
+      setIsDrawing(false)
+      playGentleChime('step')
+    } else {
+      spin()
+    }
   }
 
   const topMatch = rankedExhibits[0]
@@ -309,59 +209,42 @@ export const FlavorCurator = memo(function FlavorCurator({
       {/* Editorial Museum Hero */}
       <section className="hero-exhibition" aria-label="咖啡博物馆导览">
         <div className="hero-copy">
-          <p className="eyebrow">CURATED COFFEE EXHIBITION · 风味策展与冲煮工坊</p>
-          <h1 className="hero-title">选一种心仪风味，亲手冲出你的馆藏咖啡</h1>
+          <p className="eyebrow">Atelier Café Museum</p>
+          <h1 className="hero-title">今天，喝点什么？</h1>
           <p className="hero-desc">
-            在这里，每一杯咖啡都是一件可被复现的风味藏品。通过下方情境点单或风味调音台挑选酸度、甜感、醇厚与香调，系统会为你匹配专属豆单、动态定制冲煮参数，并一步步陪伴计时直至出杯。
+            从 {catalogCount} 款馆藏中选一杯合心意的咖啡，<br />
+            跟着计时提示，一步步冲出自己的风味。
           </p>
           <div className="hero-actions">
-            <button
-              id="hero-start-top-btn"
-              type="button"
-              className="btn btn-primary btn-lg"
-              onClick={() => topMatch && onStartBrew(topMatch.coffee)}
-            >
-              立即冲煮最佳匹配 · {topMatch?.coffee.name.split('·')[0].trim()}
+            <button id="hero-gallery-btn" type="button" className="btn btn-primary" onClick={onOpenGallery}>
+              <GalleryIcon /> 浏览馆藏
             </button>
-            <button
-              id="hero-surprise-btn"
-              type="button"
-              className="btn btn-outline btn-lg"
-              onClick={() => startBlindBoxDraw()}
-            >
-              ✦ 今日风味抽签盲盒
-            </button>
-            <button
-              id="hero-gallery-btn"
-              type="button"
-              className="btn btn-ghost"
-              onClick={onOpenGallery}
-            >
-              全部 {catalogCount} 款馆藏 →
+            <button id="hero-surprise-btn" type="button" className="btn btn-outline" onClick={() => startBlindBoxDraw()}>
+              <span aria-hidden="true">✦</span> 随机抽一杯
             </button>
           </div>
-          <div className="daily-featured-strip">
-            <span className="tag tag-brass mono">今日馆长精选</span>
-            <span className="daily-featured-name">
-              {dailyCoffee.exhibitNo} · {dailyCoffee.name}
-            </span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              style={{ padding: '4px 10px', fontSize: '0.78rem', marginLeft: 'auto' }}
-              onClick={() => onSelectInspect(dailyCoffee)}
-            >
-              查看今日展签 →
-            </button>
-          </div>
-          <div className="beginner-starter-strip" aria-label="新手零失败入门速冲">
-            <span className="beginner-starter-label">🌱 新手零失败第 1 杯：</span>
+          <button className="daily-featured-strip" type="button" onClick={() => onSelectInspect(dailyCoffee)}>
+            <span>今日精选</span>
+            <span className="daily-featured-name">{dailyCoffee.name}</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <ExhibitionCarousel />
+      </section>
+
+      {/* One-Tap Mood Scenarios */}
+      <section aria-label="情境风味速选">
+        <div className="scenario-heading">
+          <h2>按心情选一杯</h2>
+          <details className="beginner-starter-strip">
+            <summary className="beginner-starter-label">新手第一杯</summary>
             <div className="beginner-starter-pills">
               {[
                 { id: 'brazil-cerrado-mug-steep', label: '马克杯免滤纸直冲' },
-                { id: 'rwanda-bourbon-clever', label: '聪明杯零翻车' },
+                { id: 'rwanda-bourbon-clever', label: '聪明杯浸泡' },
                 { id: 'yunnan-puer-wildflower-honey', label: '云南百花蜜手冲' },
-                { id: 'costa-rica-french-press', label: '法压壶懒人泡' },
+                { id: 'costa-rica-french-press', label: '法压壶' },
                 { id: 'saigon-ca-phe-sua-da', label: '西贡冰炼乳' },
               ].map((starter) => {
                 const target = exhibitsById.get(starter.id)
@@ -371,7 +254,6 @@ export const FlavorCurator = memo(function FlavorCurator({
                     key={starter.id}
                     type="button"
                     className="mood-pill"
-                    style={{ padding: '4px 10px', fontSize: '0.75rem' }}
                     onClick={() => {
                       playGentleChime('tick')
                       onStartBrew(target)
@@ -382,146 +264,7 @@ export const FlavorCurator = memo(function FlavorCurator({
                 )
               })}
             </div>
-          </div>
-          <div className="hero-metrics">
-            <div>
-              <div className="hero-metric-val">{catalogCount}</div>
-              <div className="hero-metric-label">世界代表性馆藏风味</div>
-            </div>
-            <div>
-              <div className="hero-metric-val">{TOTAL_BREW_METHODS}</div>
-              <div className="hero-metric-label">动态器具实时萃取引导</div>
-            </div>
-            <div>
-              <div className="hero-metric-val">{archiveCount}</div>
-              <div className="hero-metric-label">你已亲手收藏的咖啡</div>
-            </div>
-          </div>
-        </div>
-
-        <div
-          className="hero-artwork-frame"
-          onMouseEnter={() => setCarouselPaused(true)}
-          onMouseLeave={() => setCarouselPaused(false)}
-          onFocus={() => setCarouselPaused(true)}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-              setCarouselPaused(false)
-            }
-          }}
-          onTouchStart={(e) => {
-            touchStartXRef.current = e.touches[0]?.clientX ?? null
-            setCarouselPaused(true)
-          }}
-          onTouchEnd={(e) => {
-            const startX = touchStartXRef.current
-            const endX = e.changedTouches[0]?.clientX ?? null
-            if (startX !== null && endX !== null) {
-              const diff = startX - endX
-              if (Math.abs(diff) > 36) {
-                handleStepSlide(diff > 0 ? 1 : -1)
-              }
-            }
-            touchStartXRef.current = null
-            setCarouselPaused(false)
-          }}
-          aria-roledescription="carousel"
-          aria-label="拾光咖啡博物馆常设展轮播插画"
-        >
-          <div className="hero-carousel-viewport">
-            <div
-              className="hero-carousel-track"
-              style={{
-                transform: `translate3d(-${slideTrackIdx * 100}%, 0, 0)`,
-                transition: slideAnimate
-                  ? 'transform 0.72s cubic-bezier(0.22, 1, 0.36, 1)'
-                  : 'none',
-              }}
-              onTransitionEnd={handleSlideTransitionEnd}
-            >
-              {carouselTrackSlides.map((slide, idx) => (
-                <div key={`${slide.id}-${idx}`} className="hero-carousel-slide">
-                  <img
-                    src={slide.src}
-                    alt={slide.alt}
-                    width={1376}
-                    height={768}
-                    loading={idx === 0 ? 'eager' : 'lazy'}
-                    decoding={idx === 0 ? 'sync' : 'async'}
-                    fetchPriority={idx === 0 ? 'high' : 'low'}
-                    draggable={false}
-                  />
-                </div>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              className="hero-carousel-arrow prev"
-              aria-label="上一张常设展插画"
-              onClick={() => handleStepSlide(-1)}
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              className="hero-carousel-arrow next"
-              aria-label="下一张常设展插画"
-              onClick={() => handleStepSlide(1)}
-            >
-              ›
-            </button>
-
-            <span className="hero-carousel-counter mono" aria-hidden="true">
-              {String(activeSlideIdx + 1).padStart(2, '0')} /{' '}
-              {String(slideCount).padStart(2, '0')}
-            </span>
-          </div>
-
-          <div className="hero-artwork-caption">
-            <span key={activeSlide.id} className="hero-caption-title">
-              {activeSlide.caption}
-            </span>
-            <div className="hero-carousel-controls">
-              <div className="hero-carousel-dots" role="tablist" aria-label="切换常设展插画">
-                {HERO_EXHIBITION_SLIDES.map((slide, idx) => (
-                  <button
-                    key={slide.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeSlideIdx === idx}
-                    aria-label={slide.caption}
-                    className={`hero-dot-btn ${activeSlideIdx === idx ? 'active' : ''} ${
-                      carouselPaused ? 'paused' : ''
-                    }`}
-                    onClick={() => handleJumpSlide(idx)}
-                  />
-                ))}
-              </div>
-              <span className="mono hero-caption-badge">{activeSlide.badge}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* One-Tap Mood Scenarios */}
-      <section aria-label="情境风味速选" style={{ marginBottom: 8 }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-            marginBottom: 10,
-            gap: 12,
-            flexWrap: 'wrap',
-          }}
-        >
-          <span className="eyebrow" style={{ margin: 0 }}>
-            CURATOR SCENARIOS · 按此刻心情一键调味
-          </span>
-          <span style={{ fontSize: '0.78rem', color: 'var(--espresso-600)' }}>
-            点击任一生活情境，自动拨动下方风味滑块
-          </span>
+          </details>
         </div>
         <div className="scenario-strip">
           {CURATOR_SCENARIOS.map((sc) => (
@@ -529,13 +272,35 @@ export const FlavorCurator = memo(function FlavorCurator({
               key={sc.id}
               type="button"
               className={`scenario-card ${activeScenarioId === sc.id ? 'active' : ''}`}
+              aria-pressed={activeScenarioId === sc.id}
               onClick={() => handleApplyScenario(sc.id, sc.preference)}
             >
-              <span className="scenario-card-title">{sc.title}</span>
-              <span className="scenario-card-sub">{sc.subtitle}</span>
+              <ScenarioIcon id={sc.id} />
+              <span>
+                <span className="scenario-card-title">{sc.title}</span>
+                <span className="scenario-card-sub">{sc.subtitle}</span>
+              </span>
             </button>
           ))}
         </div>
+        {topMatch && (
+          <div className="scenario-result" ref={resultRef}>
+            <div role="status">
+              <span className={`match-badge ${topMatch.match >= 85 ? 'high' : ''}`}>{topMatch.match}% 契合</span>
+              <button type="button" onClick={() => onSelectInspect(topMatch.coffee)}>
+                {topMatch.coffee.name} →
+              </button>
+            </div>
+            <button
+              id="hero-start-top-btn"
+              type="button"
+              className="btn btn-primary"
+              onClick={() => onStartBrew(topMatch.coffee)}
+            >
+              <KettleIcon /> 开始冲煮
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Flavor Curator Interactive Workspace */}
@@ -731,7 +496,7 @@ export const FlavorCurator = memo(function FlavorCurator({
                 为你挑选的馆藏风味
               </h2>
               <p className="section-lead">
-                按当前风味偏好实时排序，点击任一展品查看配方或立即开始分步冲煮。
+                全馆 {catalogCount} 款风味 · {TOTAL_BREW_METHODS} 种冲煮方式 · 已收藏 {archiveCount} 杯
               </p>
             </div>
             <span className="tag tag-brass mono">
@@ -884,6 +649,7 @@ export const FlavorCurator = memo(function FlavorCurator({
         createPortal(
           <div
             className="modal-backdrop"
+            ref={blindBoxRef}
             role="dialog"
             aria-modal="true"
             aria-label="今日风味盲盒抽签"

@@ -228,27 +228,24 @@
 }
 
 /* ==================== v6.3 Beginner-Friendly Simple Brew Mode ==================== */
-.beginner-starter-strip {
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .beginner-starter-label {
-  font-size: 0.78rem;
-  font-weight: 600;
+  width: fit-content;
+  margin-left: auto;
+  cursor: pointer;
+  padding: 8px 0;
   color: var(--sage-600);
-  white-space: nowrap;
+  font-size: .88rem;
+  font-weight: 600;
 }
 
 .beginner-starter-pills {
   display: flex;
-  align-items: center;
-  gap: 6px;
   flex-wrap: wrap;
+  margin-top: 8px;
+  gap: 6px;
 }
+
+.beginner-starter-pills button { min-height: 40px; }
 
 .brew-mode-switcher {
   display: inline-flex;
@@ -793,13 +790,13 @@ select,
     display: grid;
     grid-template-columns: none;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(196px, 72vw);
+    grid-auto-columns: clamp(238px, 72vw, 290px);
     overflow-x: auto;
     scroll-snap-type: x proximity;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     padding: 2px 18px 6px 2px;
-    margin-bottom: 22px;
+    margin-bottom: 10px;
     -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
     mask-image: linear-gradient(to right, #000 90%, transparent 100%);
   }
