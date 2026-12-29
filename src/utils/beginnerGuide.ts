@@ -74,7 +74,7 @@ export function formatGrindEveryday(grindLevel: number): string {
 }
 
 /**
- * Build a complete zero-jargon household preparation card for any of the 150 exhibits.
+ * Build a complete zero-jargon household preparation card for any exhibit.
  */
 export function buildBeginnerRecipeSummary(
   coffee: CoffeeExhibit,
@@ -102,6 +102,9 @@ export function buildBeginnerRecipeSummary(
     coldbrew: '睡前把粉和水放进密封瓶摇匀进冰箱，明早过滤加冰就能直接畅饮。',
     iced: '杯子先装满冰块，再依次倒入果汁/苏打与咖啡，轻松做出咖啡馆高颜值分层！',
     mug: '真正的零器具自由：不需要滤纸也不需要滤杯，粉直接倒进杯子冲入热水，破渣静置等咖啡粉自然沉底，慢饮上层清亮咖啡（留杯底最后一口沉粉不喝）即可！',
+    nel: '没有法兰绒？用干净的厚棉布或两层纱布套在滤杯上也能体验，水倒得越细越慢越好喝。',
+    icedrip: '没有冰滴塔？两只塑料瓶上下叠放，上面那只瓶盖扎一个小孔，放冰水慢慢滴就行。',
+    claypot: '没有陶壶？普通小奶锅一样能煮：涨泡就离火，静置 3 分钟等粉沉底再倒。',
   }
 
   return {
@@ -130,8 +133,14 @@ export function getPrepEquipmentCheckLabel(
   if (method === 'mug') {
     return isSimpleMode ? '备好耐热杯子（无需滤纸）' : '温热耐热马克杯（免滤纸零器具）'
   }
-  if (method === 'frenchpress' || method === 'phin' || method === 'moka' || method === 'turkish') {
+  if (method === 'frenchpress' || method === 'phin' || method === 'moka' || method === 'turkish' || method === 'claypot') {
     return isSimpleMode ? '备好杯具与免滤纸器具' : '温热杯具与金属/铜质器具'
+  }
+  if (method === 'nel') {
+    return isSimpleMode ? '烫热滤布并拧到不滴水' : '热浸滤布、拧至微湿并温热分享壶'
+  }
+  if (method === 'icedrip') {
+    return isSimpleMode ? '备好冰滴塔、滤纸和冰块' : '装好滤片与冰滴塔，上水球备冰水'
   }
   if (method === 'coldbrew' || method === 'iced' || method === 'dirty') {
     return isSimpleMode ? '备好冰杯与所需基底' : '预冷玻璃杯与特调基底'

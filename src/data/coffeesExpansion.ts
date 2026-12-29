@@ -8,8 +8,9 @@ import type {
   TemperatureStyle,
 } from '../types/coffee'
 import type { ExhibitEditorialExtra } from './exhibitExtras'
+import { NEW_ARRIVAL_SEEDS } from './newArrivals'
 
-interface CompactExhibitSeed {
+export interface CompactExhibitSeed {
   id: string
   exhibitNo: string
   name: string
@@ -46,6 +47,8 @@ interface CompactExhibitSeed {
   pairing: string
   tastingWindow: string
   fortune: string
+  /** Hand-written steps for drinks the shared per-method builder would describe wrongly. */
+  steps?: BrewStep[]
 }
 
 function buildStepsForSeed(s: CompactExhibitSeed): BrewStep[] {
@@ -618,6 +621,185 @@ function buildStepsForSeed(s: CompactExhibitSeed): BrewStep[] {
         instruction: `咖啡粉已稳稳沉在杯底，直接端杯轻柔慢饮上层清亮${shortName}，喝至杯底最后 15ml 沉粉前自然停口即可！`,
         baristaTip: `推荐赏味：${s.tastingWindow}。`,
         visualLevel: 94,
+        hasSteam: true,
+      },
+    ]
+  }
+
+  if (s.method === 'nel') {
+    const bloomMl = Math.round(s.doseGrams * 1.5)
+    const midMl = Math.round(s.waterMl * 0.55)
+    return [
+      {
+        id: 'prep',
+        title: `热浸法兰绒拧至微湿 · 装入 ${s.doseGrams}g 粉`,
+        phase: 'prep',
+        durationSec: 0,
+        targetWaterMl: 0,
+        instruction: `法兰绒滤布用热水烫透，拧到不滴水并用干毛巾按压，装入 ${s.doseGrams}g ${s.grindDesc}咖啡粉，备好 ${s.waterTempC}°C 热水。`,
+        baristaTip: s.keyTip,
+        visualLevel: 10,
+        hasSteam: true,
+      },
+      {
+        id: 'bloom',
+        title: `中心点滴 ${bloomMl}ml · 闷蒸 45 秒`,
+        phase: 'bloom',
+        durationSec: 45,
+        targetWaterMl: bloomMl,
+        instruction: `从粉层中心一滴一滴落水到约 ${bloomMl}ml，等粉面慢慢鼓成小丘。`,
+        baristaTip: '滤布会随粉膨胀，不要让水直接碰到布边，否则会从侧面漏走。',
+        visualLevel: 28,
+        isPouring: true,
+        isBlooming: true,
+        hasSteam: true,
+      },
+      {
+        id: 'pour-1',
+        title: `极细水流绕小圈 · 注至 ${midMl}ml`,
+        phase: 'pour',
+        durationSec: 75,
+        targetWaterMl: midMl,
+        instruction: `用最细的水流在中心画硬币大小的圈，慢慢注到 ${midMl}ml，萃出${notesPreview}的浓厚部分。`,
+        baristaTip: '法兰绒不吸走油脂，水流越稳，口感越像丝绒。',
+        visualLevel: 62,
+        isPouring: true,
+        hasSteam: true,
+      },
+      {
+        id: 'finish',
+        title: `收尾至 ${s.waterMl}ml · 不等滴尽就移开`,
+        phase: 'finish',
+        durationSec: 60,
+        targetWaterMl: s.waterMl,
+        instruction: `稍微放大圈注到 ${s.waterMl}ml，布里还留着一层泡沫时就移开，摇匀后倒进温热的小杯。`,
+        baristaTip: `推荐搭档：${s.pairing}。`,
+        visualLevel: 95,
+        isPouring: true,
+        hasSteam: true,
+      },
+    ]
+  }
+
+  if (s.method === 'icedrip') {
+    return [
+      {
+        id: 'prep',
+        title: `粉杯装 ${s.doseGrams}g 粉 · 上水球放冰水`,
+        phase: 'prep',
+        durationSec: 0,
+        targetWaterMl: 0,
+        instruction: `粉杯底部垫好滤片，装入 ${s.doseGrams}g ${s.grindDesc}咖啡粉并轻拍平整，粉面再盖一张圆形滤纸；上水球加入冰块与冷水，合计约 ${s.waterMl}ml。`,
+        baristaTip: s.keyTip,
+        visualLevel: 8,
+        hasIce: true,
+      },
+      {
+        id: 'bloom',
+        title: '先用 30ml 冷水润湿粉层',
+        phase: 'bloom',
+        durationSec: 40,
+        targetWaterMl: 30,
+        instruction: '用勺子把 30ml 冷水均匀淋在滤纸上，等粉层完全湿透再开阀门。',
+        baristaTip: '粉层没有湿透就开始滴，水会只走一条路，味道又淡又杂。',
+        visualLevel: 14,
+        isBlooming: true,
+        isPouring: true,
+        hasIce: true,
+      },
+      {
+        id: 'drip',
+        title: '调到每分钟约 40 滴 · 滴滤 2.5 小时',
+        phase: 'extract',
+        durationSec: 60,
+        targetWaterMl: s.waterMl,
+        instruction: `打开阀门调到大约每 1.5 秒一滴，让 ${s.waterMl}ml 冰水慢慢穿过粉层，全程约 2.5 小时（此处计时 60 秒演示）。`,
+        baristaTip: '每隔半小时回来看一眼，冰化了流速会变，顺手把阀门调回来。',
+        visualLevel: 82,
+        isPouring: true,
+        hasIce: true,
+      },
+      {
+        id: 'rest',
+        title: '装瓶冷藏一夜 · 让味道变圆',
+        phase: 'extract',
+        durationSec: 20,
+        targetWaterMl: s.waterMl,
+        instruction: '把滴好的咖啡倒进干净的密封瓶，冷藏一夜（此处计时 20 秒演示），香气会更集中，口感也更圆。',
+        baristaTip: '瓶子先用开水烫过晾干，三天内喝完。',
+        visualLevel: 86,
+        hasIce: true,
+      },
+      {
+        id: 'finish',
+        title: `倒进小杯加冰 · 品饮${notesPreview}`,
+        phase: 'finish',
+        durationSec: 15,
+        targetWaterMl: s.waterMl,
+        instruction: `每次倒小半杯到冰过的杯子里，加一块大冰慢慢喝，感受${notesPreview}。`,
+        baristaTip: `推荐搭档：${s.pairing}。`,
+        visualLevel: 94,
+        hasIce: true,
+      },
+    ]
+  }
+
+  if (s.method === 'claypot') {
+    return [
+      {
+        id: 'prep',
+        title: `陶壶加 ${s.waterMl}ml 水 · 备好 ${s.doseGrams}g 细粉`,
+        phase: 'prep',
+        durationSec: 0,
+        targetWaterMl: s.waterMl,
+        instruction: `陶壶里倒入 ${s.waterMl}ml 冷水，另备 ${s.doseGrams}g ${s.grindDesc}咖啡粉，小瓷杯烫热。`,
+        baristaTip: s.keyTip,
+        visualLevel: 20,
+      },
+      {
+        id: 'heat',
+        title: '小火把水烧热 · 壶口冒出热气',
+        phase: 'extract',
+        durationSec: 150,
+        targetWaterMl: s.waterMl,
+        instruction: '从冷水开始小火加热约 2 分半钟，看到壶口冒热气、水快要开时准备下粉。',
+        baristaTip: '陶器怕骤冷骤热，不要空烧，也别把热壶放在湿台面上。',
+        visualLevel: 34,
+        hasSteam: true,
+      },
+      {
+        id: 'boil',
+        title: '下粉同煮 · 泡沫涨到壶颈就离火',
+        phase: 'bloom',
+        durationSec: 60,
+        targetWaterMl: s.waterMl,
+        instruction: '用小漏斗把咖啡粉倒进壶里，轻轻晃匀，继续小火煮约 1 分钟，泡沫涨到壶颈马上离火，回落后再煮一次。',
+        baristaTip: '人别走开，从壶颈到溢出来只要两三秒。',
+        visualLevel: 82,
+        isBlooming: true,
+        hasSteam: true,
+      },
+      {
+        id: 'settle',
+        title: '斜放静置 3 分钟 · 等粉沉底',
+        phase: 'extract',
+        durationSec: 180,
+        targetWaterMl: s.waterMl,
+        instruction: '把陶壶斜靠在隔热垫上静置 3 分钟，让咖啡粉沉到壶底一侧。',
+        baristaTip: '静置得够久，倒出来才清亮，不会满口粉渣。',
+        visualLevel: 84,
+        hasSteam: true,
+      },
+      {
+        id: 'finish',
+        title: `高高细流倒进小杯 · 享${notesPreview}`,
+        phase: 'finish',
+        durationSec: 25,
+        targetWaterMl: s.waterMl,
+        instruction: `保持壶身角度不变，用一道细流一次倒完几只小杯，中途不要把壶放正，趁热喝${notesPreview}。`,
+        baristaTip: `推荐搭档：${s.pairing}。`,
+        visualLevel: 94,
+        isPouring: true,
         hasSteam: true,
       },
     ]
@@ -4018,6 +4200,7 @@ const EXPANSION_SEEDS: readonly CompactExhibitSeed[] = [
     tastingWindow: '静置沉粉后趁 65°C 小口慢啜上层浓液，留杯底沉渣不饮',
     fortune: '越是质朴直接的碰撞，越能激发出深藏心底的醇厚能量。',
   },
+  ...NEW_ARRIVAL_SEEDS,
 ]
 
 export const EXPANSION_COFFEE_EXHIBITS: CoffeeExhibit[] = EXPANSION_SEEDS.map((s) => ({
@@ -4055,7 +4238,7 @@ export const EXPANSION_COFFEE_EXHIBITS: CoffeeExhibit[] = EXPANSION_SEEDS.map((s
     difficulty: s.difficulty,
   },
   equipment: [...s.equipment],
-  steps: buildStepsForSeed(s),
+  steps: s.steps ?? buildStepsForSeed(s),
 }))
 
 export const EXPANSION_EXHIBIT_EXTRAS: Record<string, ExhibitEditorialExtra> = Object.fromEntries(

@@ -10,7 +10,7 @@ import {
  * A single pre-lowercased search entry shared by every hall.
  *
  * Before v7.0 each hall (Gallery / QuickFinder / Archive) built its own ad-hoc index from a
- * statically imported full catalog, which duplicated ~154 strings per hall and forced the
+ * statically imported full catalog, which duplicated one string per exhibit in every hall and forced the
  * expansion data chunk to load eagerly. One memoized index per catalog array keeps memory flat
  * and lets every hall read from the single hydrated catalog provided by `CatalogContext`.
  */
@@ -38,6 +38,17 @@ export interface CatalogIndex {
   categoryCounts: Record<'全部' | DrinkCategory, number>
   equipmentCounts: Record<EquipmentFilterId, number>
   grouped: { label: DrinkCategory; items: CoffeeExhibit[] }[]
+}
+
+/** First exhibit number of the latest acquisition round (v7.2). */
+const NEWEST_ROUND_FROM = 155
+
+export function isNewArrival(coffee: Pick<CoffeeExhibit, 'exhibitNo'>): boolean {
+  return Number(coffee.exhibitNo.slice(4)) >= NEWEST_ROUND_FROM
+}
+
+export function countNewArrivals(totalExhibits: number): number {
+  return Math.max(0, totalExhibits - NEWEST_ROUND_FROM + 1)
 }
 
 const DRINK_CATEGORIES: readonly DrinkCategory[] = [

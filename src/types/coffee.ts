@@ -14,6 +14,9 @@ export type BrewMethod =
   | 'phin'
   | 'clever'
   | 'mug'
+  | 'nel'
+  | 'icedrip'
+  | 'claypot'
 
 export type DrinkCategory = '手冲黑咖' | '意式奶咖' | '冰爽特调' | '复古器具'
 
@@ -117,6 +120,9 @@ export type EquipmentFilterId =
   | 'aeropress'
   | 'turkish'
   | 'cold-bar'
+  | 'nel'
+  | 'icedrip'
+  | 'claypot'
 
 export interface FlavorPreference {
   style: 'all' | DrinkCategory

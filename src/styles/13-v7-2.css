@@ -1,0 +1,260 @@
+/* ==================== v7.2 New Arrivals, My Gear & My Recipes ==================== */
+.daily-featured-strip {
+  width: 100%;
+}
+
+.daily-featured-strip + .daily-featured-strip {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.new-arrival-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--cherry-100);
+  color: var(--cherry-600);
+  font: 700 0.7rem/1.5 var(--font-sans);
+}
+
+/* ---------- My gear ---------- */
+.gear-bar {
+  margin-top: 12px;
+}
+
+.gear-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gear-bar-row small {
+  color: var(--espresso-600);
+  font-size: 0.8rem;
+}
+
+.gear-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.gear-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--paper-surface);
+  color: var(--espresso-800);
+  text-align: left;
+  cursor: pointer;
+}
+
+.gear-option > svg {
+  flex: none;
+}
+
+.gear-option > span:nth-of-type(1) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.gear-option strong {
+  font-size: 0.86rem;
+}
+
+.gear-option small {
+  color: var(--espresso-600);
+  font-size: 0.74rem;
+}
+
+.gear-option:hover {
+  border-color: var(--border-strong);
+}
+
+.gear-option.active {
+  border-color: var(--brass-600);
+  background: var(--paper-warm);
+}
+
+.gear-check {
+  width: 1em;
+  color: var(--brass-700);
+  font-weight: 700;
+}
+
+/* ---------- Recipe tuner (pro mode) ---------- */
+.tuner-steppers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.tuner-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tuner-stepper-label {
+  color: var(--espresso-600);
+  font-size: 0.82rem;
+}
+
+.tuner-stepper button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--paper-surface);
+  color: var(--espresso-900);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tuner-stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tuner-stepper output {
+  min-width: 4.6em;
+  font: 600 0.88rem/1.4 var(--font-mono);
+  text-align: center;
+}
+
+.tuner-stepper output[data-tuned] {
+  color: var(--brass-700);
+}
+
+.tuner-stepper-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* ---------- Post-brew taste feedback ---------- */
+.taste-feedback {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--paper-inset);
+  text-align: left;
+}
+
+.taste-feedback p {
+  margin: 0 0 6px;
+  color: var(--espresso-800);
+  font-size: 0.88rem;
+}
+
+.taste-feedback-saved {
+  color: var(--sage-600);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.my-recipe-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin: 12px 0;
+  padding: 6px 8px 6px 14px;
+  border-radius: var(--radius-md);
+  background: var(--paper-inset);
+  font-size: 0.84rem;
+}
+
+/* ---------- My recipes (archive) ---------- */
+.my-recipes {
+  margin-bottom: 26px;
+}
+
+.my-recipes .section-heading {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.my-recipes ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-recipes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--paper-surface);
+}
+
+.my-recipes li > div:nth-of-type(1) {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.my-recipes li span {
+  font: 500 0.82rem/1.5 var(--font-mono);
+}
+
+.my-recipes small {
+  color: var(--espresso-600);
+  font-size: 0.78rem;
+}
+
+.my-recipes-actions {
+  display: flex;
+  gap: 4px;
+}
+
+@media (max-width: 640px) {
+  .gear-panel {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .gear-option small {
+    display: none;
+  }
+
+  .tuner-stepper {
+    width: 100%;
+  }
+
+  .tuner-stepper-label {
+    flex: 1;
+  }
+
+  .tuner-stepper button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .tuner-stepper-actions {
+    margin-left: 0;
+  }
+}

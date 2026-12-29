@@ -12,6 +12,7 @@ import {
   TASTE_PRESET_OPTIONS,
   triggerHaptic,
 } from '../../utils/platform'
+import { describeTuning, formatGrindDelta, type RecipeTuning } from '../../utils/dialIn'
 import { buildShareUrl } from '../../utils/router'
 import { useDialogFocus } from '../../utils/useDialogFocus'
 import { FlavorRadar } from '../FlavorRadar'
@@ -22,6 +23,8 @@ interface SpecimenModalProps {
   browsePool: readonly CoffeeExhibit[]
   wished: boolean
   inCompare: boolean
+  tuning: RecipeTuning | undefined
+  onResetTuning: () => void
   onToggleWishlist: () => void
   onToggleCompare: () => void
   onSelectExhibit: (coffee: CoffeeExhibit) => void
@@ -38,6 +41,8 @@ export function SpecimenModal({
   browsePool,
   wished,
   inCompare,
+  tuning,
+  onResetTuning,
   onToggleWishlist,
   onToggleCompare,
   onSelectExhibit,
@@ -61,8 +66,8 @@ export function SpecimenModal({
   })
 
   const scaled = useMemo(
-    () => scaleRecipe(coffee, servings, tastePreset),
-    [coffee, servings, tastePreset]
+    () => scaleRecipe(coffee, servings, tastePreset, tuning),
+    [coffee, servings, tastePreset, tuning]
   )
   const beginnerGuide = useMemo(
     () => buildBeginnerRecipeSummary(coffee, scaled),
@@ -136,7 +141,9 @@ export function SpecimenModal({
   }
 
   const handleCopyRecipe = async () => {
-    const ok = await copyTextToClipboard(formatRecipeShareText(coffee, servings, tastePreset))
+    const ok = await copyTextToClipboard(
+      formatRecipeShareText(coffee, servings, tastePreset, tuning)
+    )
     if (ok) {
       playGentleChime('tick')
       setCopiedRecipe(true)
@@ -323,6 +330,15 @@ export function SpecimenModal({
               )}
             </div>
 
+            {tuning && (
+              <p className="my-recipe-note">
+                <span>已套用我的配方：{describeTuning(tuning)}</span>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={onResetTuning}>
+                  改回标准
+                </button>
+              </p>
+            )}
+
             <div className="spec-kpi-grid">
               <div className="spec-kpi">
                 <span className="spec-kpi-label">咖啡粉量</span>
@@ -360,7 +376,10 @@ export function SpecimenModal({
 
             <div className="spec-kpi" style={{ marginBottom: 14 }}>
               <span className="spec-kpi-label">研磨粗细刻度（1 极细 — 10 极粗）</span>
-              <div style={{ fontSize: '0.88rem', fontWeight: 600 }}>{coffee.recipe.grindDesc}</div>
+              <div style={{ fontSize: '0.88rem', fontWeight: 600 }}>
+                {coffee.recipe.grindDesc}
+                {tuning && tuning.grindDelta !== 0 && ` · ${formatGrindDelta(tuning.grindDelta)}`}
+              </div>
               <div className="grind-scale" aria-hidden="true">
                 {Array.from({ length: 10 }, (_, idx) => (
                   <span

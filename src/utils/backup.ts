@@ -1,6 +1,8 @@
 import type { CoffeeBean, CoffeeExhibit, SavedBrewRecord } from '../types/coffee'
 import { sanitizeImportedRecord } from './archive'
 import { sanitizeBean } from './cellar'
+import { sanitizeTunings, type RecipeTunings } from './dialIn'
+import { sanitizeGear, type MyGear } from './equipment'
 
 const BACKUP_FORMAT = 'coffee-museum-backup'
 
@@ -8,6 +10,8 @@ export interface MuseumBackup {
   records: SavedBrewRecord[]
   beans: CoffeeBean[]
   wishlist: string[]
+  tunings: RecipeTunings
+  gear: MyGear
   bestQuizScore: number
   bestBlindStreak: number
 }
@@ -67,6 +71,10 @@ export function parseBackup(
         )
       ),
     ],
+    tunings: Object.fromEntries(
+      Object.entries(sanitizeTunings(source.tunings)).filter(([id]) => knownIds.has(id))
+    ),
+    gear: sanitizeGear(source.gear),
     bestQuizScore: count(source.bestQuizScore, 5),
     bestBlindStreak: count(source.bestBlindStreak, 9999),
   }

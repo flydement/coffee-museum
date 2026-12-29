@@ -40,7 +40,7 @@ export const EQUIPMENT_FILTER_GROUPS: readonly EquipmentFilterGroup[] = [
     subtitle: 'V60 / Chemex 滤杯',
     methods: ['v60', 'chemex'],
     iconMethod: 'v60',
-    keywords: ['手冲壶', '手冲', '滤杯', 'v60', 'chemex', '法兰绒'],
+    keywords: ['手冲壶', '手冲', '滤杯', 'v60', 'chemex'],
   },
   {
     id: 'espresso-machine',
@@ -68,11 +68,11 @@ export const EQUIPMENT_FILTER_GROUPS: readonly EquipmentFilterGroup[] = [
   },
   {
     id: 'cold-bar',
-    label: '冰滴 / 特调杯',
+    label: '冷萃 / 特调杯',
     subtitle: '冷萃、Dirty 与冰摇',
     methods: ['coldbrew', 'dirty', 'iced'],
     iconMethod: 'dirty',
-    keywords: ['冰滴', '冷萃壶', '雪克壶', '冰摇', '特调', 'dirty'],
+    keywords: ['冷萃壶', '雪克壶', '冰摇', '特调', 'dirty'],
   },
   {
     id: 'moka',
@@ -114,6 +114,30 @@ export const EQUIPMENT_FILTER_GROUPS: readonly EquipmentFilterGroup[] = [
     iconMethod: 'turkish',
     keywords: ['土耳其壶', '土耳其铜壶', '铜壶', 'cezve'],
   },
+  {
+    id: 'nel',
+    label: '法兰绒 / 布滤',
+    subtitle: '绒布慢滴 · 丝绒口感',
+    methods: ['nel'],
+    iconMethod: 'nel',
+    keywords: ['法兰绒', '绒布', '布滤', '布袋', 'nel', 'flannel'],
+  },
+  {
+    id: 'icedrip',
+    label: '冰滴塔',
+    subtitle: '冰水逐滴慢萃',
+    methods: ['icedrip'],
+    iconMethod: 'icedrip',
+    keywords: ['冰滴', '冰滴塔', '冰滴壶', '荷兰咖啡', 'ice drip', 'dutch coffee'],
+  },
+  {
+    id: 'claypot',
+    label: '陶壶 / 陶锅',
+    subtitle: '埃塞 Jebena 与墨西哥 Olla',
+    methods: ['claypot'],
+    iconMethod: 'claypot',
+    keywords: ['陶壶', '陶锅', '黑陶壶', 'jebena', 'olla', '咖啡仪式'],
+  },
 ] as const
 
 const EQUIPMENT_BY_METHOD = new Map<BrewMethod, EquipmentFilterGroup>()
@@ -140,4 +164,29 @@ export function matchesEquipmentFilter(
   if (filterId === 'all') return true
   const methodSet = METHODS_BY_FILTER_ID.get(filterId)
   return methodSet ? methodSet.has(coffee.method) : true
+}
+
+/** Brewers the visitor owns. `only` limits the curator, gallery and lucky draw to them. */
+export interface MyGear {
+  owned: EquipmentFilterGroup['id'][]
+  only: boolean
+}
+
+export const EMPTY_GEAR: MyGear = { owned: [], only: false }
+
+export function matchesMyGear(coffee: Pick<CoffeeExhibit, 'method'>, gear: MyGear): boolean {
+  return (
+    !gear.only ||
+    gear.owned.length === 0 ||
+    gear.owned.includes(getEquipmentGroupForMethod(coffee.method).id)
+  )
+}
+
+export function sanitizeGear(value: unknown): MyGear {
+  if (!value || typeof value !== 'object') return EMPTY_GEAR
+  const { owned, only } = value as Record<string, unknown>
+  const picked = new Set(Array.isArray(owned) ? owned : [])
+  // Rebuilding from the known groups drops unknown ids and keeps shelf order
+  const ids = EQUIPMENT_FILTER_GROUPS.filter((g) => picked.has(g.id)).map((g) => g.id)
+  return { owned: ids, only: only === true && ids.length > 0 }
 }

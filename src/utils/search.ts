@@ -33,7 +33,7 @@ export const MUSEUM_SHORTCUT_ITEMS: MuseumShortcutItem[] = [
     id: 'hall-studio',
     kind: 'hall',
     title: '沉浸式冲煮工坊',
-    subtitle: '15 种动态器具实时计时、虚拟秤重与语音播报',
+    subtitle: '18 种动态器具实时计时、虚拟秤重与语音播报',
     keywords: ['冲煮', '计时器', '手冲', '拉花', '马克杯', '免滤纸', 'studio', 'brew'],
     view: 'studio',
   },
@@ -120,6 +120,12 @@ const SEARCH_SYNONYMS: Record<string, string[]> = {
   澳白: ['flat white', '馥芮白'],
   馥芮白: ['澳白', 'flat white'],
   冷萃: ['cold brew', '冰滴'],
+  荷兰咖啡: ['冰滴', 'dutch coffee'],
+  绒布: ['法兰绒', '布袋'],
+  布滤: ['法兰绒', '布袋'],
+  埃塞俄比亚咖啡仪式: ['jebena'],
+  利比里亚: ['利比里卡'],
+  印度奶茶: ['玛萨拉', 'chai'],
   浓缩: ['espresso'],
   拿铁: ['latte'],
   抹茶: ['matcha'],
@@ -239,7 +245,7 @@ export function matchesCatalogQuery(haystack: string, rawQuery: string): boolean
 
 /**
  * Scoring reads the shared catalog index (see `catalogIndex.ts`) so Gallery, QuickFinder and
- * Archive no longer each build their own lowercased copy of all 154 exhibits.
+ * Archive no longer each build their own lowercased copy of every exhibit.
  */
 export function searchMuseumCatalog(
   query: string,

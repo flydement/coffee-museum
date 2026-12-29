@@ -13,6 +13,8 @@ import type {
 import { formatArchiveCsv } from '../utils/archive'
 import { parseBackup, serializeBackup, type MuseumBackup } from '../utils/backup'
 import type { BeanStock } from '../utils/cellar'
+import type { RecipeTunings } from '../utils/dialIn'
+import type { MyGear } from '../utils/equipment'
 import {
   downloadTastingPostcard,
   POSTCARD_THEME_OPTIONS,
@@ -28,6 +30,7 @@ import { useDialogFocus } from '../utils/useDialogFocus'
 import { toDateKey } from '../utils/localDate'
 import { BeanCellar } from './archive/BeanCellar'
 import { BrewJournalPanel } from './archive/BrewJournalPanel'
+import { MyRecipes } from './archive/MyRecipes'
 import { FlavorRadar } from './FlavorRadar'
 import { CupEmblem } from './Icons'
 import { matchesCatalogQuery } from '../utils/search'
@@ -39,6 +42,10 @@ interface TastingArchiveProps {
   onSaveBean: (bean: CoffeeBean) => void
   onDeleteBean: (beanId: string) => void
   onBrewWithBean: (coffee: CoffeeExhibit, beanId: string) => void
+  tunings: RecipeTunings
+  gear: MyGear
+  onBrewRecipe: (coffee: CoffeeExhibit) => void
+  onResetTuning: (coffeeId: string) => void
   bestQuizScore: number
   bestBlindStreak: number
   onDeleteRecord: (recordId: string) => void
@@ -77,6 +84,10 @@ export const TastingArchive = memo(function TastingArchive({
   onSaveBean,
   onDeleteBean,
   onBrewWithBean,
+  tunings,
+  gear,
+  onBrewRecipe,
+  onResetTuning,
   bestQuizScore,
   bestBlindStreak,
   onDeleteRecord,
@@ -156,7 +167,12 @@ export const TastingArchive = memo(function TastingArchive({
 
   const coffeeByIdMap = byId
   const beans = useMemo(() => beanStocks.map((s) => s.bean), [beanStocks])
-  const hasBackupContent = records.length > 0 || beans.length > 0 || wishlistIds.size > 0
+  const hasBackupContent =
+    records.length > 0 ||
+    beans.length > 0 ||
+    wishlistIds.size > 0 ||
+    gear.owned.length > 0 ||
+    Object.keys(tunings).length > 0
 
   const unlockedIdSet = useMemo(
     () => new Set(records.map((r) => r.coffeeId)),
@@ -241,12 +257,14 @@ export const TastingArchive = memo(function TastingArchive({
       records,
       beans,
       wishlist: [...wishlistIds],
+      tunings,
+      gear,
       bestQuizScore,
       bestBlindStreak,
     })
     const blob = new Blob([backup], { type: 'application/json' })
     downloadBlobFile(blob, `拾光咖啡博物馆-馆藏备份-${toDateKey(new Date())}.json`)
-    setBackupNotice('已导出完整备份：冲煮记录、豆仓、想喝清单与挑战最佳成绩')
+    setBackupNotice('已导出完整备份：冲煮记录、豆仓、我的配方与器具、想喝清单和挑战最佳成绩')
   }
 
   const handleExportCsv = () => {
@@ -273,18 +291,25 @@ export const TastingArchive = memo(function TastingArchive({
         if (!backup) {
           setBackupNotice('备份文件格式不正确')
         } else if (
-          backup.records.length + backup.beans.length + backup.wishlist.length ===
+          backup.records.length +
+            backup.beans.length +
+            backup.wishlist.length +
+            backup.gear.owned.length +
+            Object.keys(backup.tunings).length ===
           0
         ) {
           setBackupNotice('未在文件中识别到有效的馆藏数据')
         } else {
           const newBeans = backup.beans.filter((b) => !beans.some((own) => own.id === b.id)).length
           const newWishes = backup.wishlist.filter((id) => !wishlistIds.has(id)).length
+          const newRecipes = Object.keys(backup.tunings).filter((id) => !tunings[id]).length
           const { added, skipped } = onImportBackup(backup)
           const parts = [`新增 ${added} 条冲煮记录`]
           if (skipped > 0) parts.push(`跳过 ${skipped} 条重复项`)
           if (newBeans > 0) parts.push(`${newBeans} 包豆子`)
           if (newWishes > 0) parts.push(`${newWishes} 款想喝`)
+          if (newRecipes > 0) parts.push(`${newRecipes} 份我的配方`)
+          if (gear.owned.length === 0 && backup.gear.owned.length > 0) parts.push('我的器具')
           setBackupNotice(`导入完成：${parts.join('，')}`)
         }
       } catch {
@@ -428,6 +453,8 @@ export const TastingArchive = memo(function TastingArchive({
         onDeleteBean={onDeleteBean}
         onBrewWithBean={onBrewWithBean}
       />
+
+      <MyRecipes tunings={tunings} onBrew={onBrewRecipe} onReset={onResetTuning} />
 
       {/* Personal Flavor Portrait */}
       {averageFlavorProfile && (

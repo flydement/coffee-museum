@@ -130,7 +130,7 @@ export const CURATOR_SCENARIOS: {
   },
 ]
 
-export const TOTAL_CATALOG_COUNT = 154
+export const TOTAL_CATALOG_COUNT = 180
 
 export const CORE_COFFEE_EXHIBITS: CoffeeExhibit[] = [
   {
@@ -2956,7 +2956,7 @@ export const CORE_COFFEE_EXHIBITS: CoffeeExhibit[] = [
     englishName: 'India Monsooned Malabar Flannel',
     subtitle: '印度洋季风吹拂三个月雕琢出的零酸黄金香料豆',
     category: '手冲黑咖',
-    method: 'v60',
+    method: 'nel',
     methodLabel: '法兰绒手冲慢滤',
     temperature: '热饮',
     roast: '中深烘',

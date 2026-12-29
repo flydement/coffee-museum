@@ -15,12 +15,19 @@ import type {
   FlavorPreference,
   TemperatureStyle,
 } from '../types/coffee'
-import { EQUIPMENT_FILTER_GROUPS, matchesEquipmentFilter } from '../utils/equipment'
+import { countNewArrivals } from '../utils/catalogIndex'
+import {
+  EQUIPMENT_FILTER_GROUPS,
+  matchesEquipmentFilter,
+  matchesMyGear,
+  type MyGear,
+} from '../utils/equipment'
 import { playGentleChime, scoreExhibitMatch } from '../utils/platform'
 import { useDialogFocus } from '../utils/useDialogFocus'
 import { ExhibitionCarousel } from './ExhibitionCarousel'
 import { ScenarioIcon } from './ScenarioIcon'
 import { BookmarkHeartIcon, CupEmblem, KettleIcon, GalleryIcon } from './Icons'
+import { MyGearBar } from './MyGearBar'
 
 interface FlavorCuratorProps {
   exhibits?: CoffeeExhibit[]
@@ -29,6 +36,9 @@ interface FlavorCuratorProps {
   onSelectInspect: (coffee: CoffeeExhibit) => void
   onStartBrew: (coffee: CoffeeExhibit) => void
   onOpenGallery: () => void
+  onOpenArrivals: () => void
+  gear: MyGear
+  onChangeGear: (gear: MyGear) => void
   onOpenGalleryFiltered?: (filter: {
     category: '全部' | DrinkCategory
     equipment: EquipmentFilterId
@@ -62,7 +72,7 @@ const BLINDBOX_SCOPES: ('全部' | DrinkCategory)[] = [
   '复古器具',
 ]
 
-const TOTAL_BREW_METHODS = new Set(CORE_COFFEE_EXHIBITS.map((c) => c.method)).size
+const TOTAL_BREW_METHODS = EQUIPMENT_FILTER_GROUPS.flatMap((group) => group.methods).length
 
 export const FlavorCurator = memo(function FlavorCurator({
   exhibits = CORE_COFFEE_EXHIBITS,
@@ -71,6 +81,9 @@ export const FlavorCurator = memo(function FlavorCurator({
   onSelectInspect,
   onStartBrew,
   onOpenGallery,
+  onOpenArrivals,
+  gear,
+  onChangeGear,
   onOpenGalleryFiltered,
   archiveCount,
   wishlistIds,
@@ -83,7 +96,7 @@ export const FlavorCurator = memo(function FlavorCurator({
   const [blindBoxScope, setBlindBoxScope] = useState<'全部' | DrinkCategory>('全部')
   const [isDrawing, setIsDrawing] = useState(false)
   const [drawnCoffee, setDrawnCoffee] = useState<CoffeeExhibit>(exhibits[0] ?? CORE_COFFEE_EXHIBITS[0])
-  const { extras: exhibitExtras } = useCatalog()
+  const { extras: exhibitExtras, equipmentCounts } = useCatalog()
   const drawTimerRef = useRef<number | null>(null)
   const catalogCount = Math.max(TOTAL_CATALOG_COUNT, exhibits.length)
 
@@ -113,17 +126,14 @@ export const FlavorCurator = memo(function FlavorCurator({
 
   const rankedExhibits = useMemo(() => {
     const deferredEquip: EquipmentFilterId = deferredPreference.equipment ?? 'all'
-    const pool =
-      deferredEquip !== 'all'
-        ? exhibits.filter((c) => matchesEquipmentFilter(c, deferredEquip))
-        : exhibits
-    return pool
+    return exhibits
+      .filter((c) => matchesEquipmentFilter(c, deferredEquip) && matchesMyGear(c, gear))
       .map((coffee) => ({
         coffee,
         match: scoreExhibitMatch(coffee, deferredPreference),
       }))
       .sort((a, b) => b.match - a.match)
-  }, [deferredPreference, exhibits])
+  }, [deferredPreference, exhibits, gear])
 
   const updatePrefManual = (next: FlavorPreference) => {
     setActiveScenarioId(null)
@@ -169,11 +179,9 @@ export const FlavorCurator = memo(function FlavorCurator({
     setBlindBoxOpen(true)
     setIsDrawing(true)
 
-    const pool =
-      scope === '全部'
-        ? exhibits
-        : exhibits.filter((c) => c.category === scope)
-    const effectivePool = pool.length > 0 ? pool : exhibits
+    const inScope = scope === '全部' ? exhibits : exhibits.filter((c) => c.category === scope)
+    const pool = inScope.filter((c) => matchesMyGear(c, gear))
+    const effectivePool = pool.length > 0 ? pool : inScope.length > 0 ? inScope : exhibits
     const target = effectivePool[Math.floor(Math.random() * effectivePool.length)]
     const totalTicks = 9
     let step = 0
@@ -226,6 +234,13 @@ export const FlavorCurator = memo(function FlavorCurator({
           <button className="daily-featured-strip" type="button" onClick={() => onSelectInspect(dailyCoffee)}>
             <span>今日精选</span>
             <span className="daily-featured-name">{dailyCoffee.name}</span>
+            <span aria-hidden="true">→</span>
+          </button>
+          <button className="daily-featured-strip" type="button" onClick={onOpenArrivals}>
+            <span>新入馆</span>
+            <span className="daily-featured-name">
+              {countNewArrivals(catalogCount)} 款：法兰绒、冰滴塔、陶壶咖啡
+            </span>
             <span aria-hidden="true">→</span>
           </button>
         </div>
@@ -343,7 +358,7 @@ export const FlavorCurator = memo(function FlavorCurator({
 
           <div className="tuner-group">
             <div className="tuner-label">
-              <span>手头现有器具（可选）</span>
+              <span>器具（可选）</span>
               {activeEquipment !== 'all' && (
                 <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--brass-700)' }}>
                   仅看匹配器具 ({rankedExhibits.length} 款)
@@ -376,6 +391,7 @@ export const FlavorCurator = memo(function FlavorCurator({
                 </button>
               ))}
             </div>
+            <MyGearBar gear={gear} onChange={onChangeGear} equipmentCounts={equipmentCounts} />
           </div>
 
           <div className="tuner-group">
@@ -503,6 +519,12 @@ export const FlavorCurator = memo(function FlavorCurator({
               最高契合度 {topMatch?.match ?? 90}%
             </span>
           </div>
+
+          {rankedExhibits.length === 0 && (
+            <p className="section-lead">
+              没有同时符合「{EQUIPMENT_FILTER_GROUPS.find((g) => g.id === activeEquipment)?.label}」和我的器具的咖啡，换个器具或关掉「只看我能做的」试试。
+            </p>
+          )}
 
           <div className="exhibit-grid">
             {rankedExhibits.slice(0, showMoreMatches ? 12 : 6).map(({ coffee, match }) => {
@@ -687,7 +709,7 @@ export const FlavorCurator = memo(function FlavorCurator({
                     disabled={isDrawing}
                     onClick={() => startBlindBoxDraw(sc)}
                   >
-                    {sc === '全部' ? `全部 ${exhibits.length} 款` : sc}
+                    {sc === '全部' ? (gear.only ? '我能做的' : `全部 ${exhibits.length} 款`) : sc}
                   </button>
                 ))}
               </div>

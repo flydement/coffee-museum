@@ -202,6 +202,10 @@ describe('Backup & archive numbering', () => {
       records: [makeRecord({ beanId: 'bean-1', beanName: '耶加雪菲 水洗' })],
       beans: [makeBean()],
       wishlist: ['yirgacheffe-v60'],
+      tunings: {
+        'yirgacheffe-v60': { doseDelta: 0.5, waterDelta: 0, tempDelta: -1, grindDelta: 1 },
+      },
+      gear: { owned: ['pourover' as const], only: true },
       bestQuizScore: 4,
       bestBlindStreak: 7,
     }

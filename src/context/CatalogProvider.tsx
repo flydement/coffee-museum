@@ -13,7 +13,7 @@ interface CatalogProviderProps {
 /**
  * Single source of truth for the museum catalog.
  *
- * `App` owns the progressive hydration (core 61 exhibits first, expansion 93 on idle) and feeds
+ * `App` owns the progressive hydration (core exhibits first, expansion on idle) and feeds
  * the resulting array here; the shared index is memoized per catalog identity.
  */
 export function CatalogProvider({ exhibits, extras, children }: CatalogProviderProps) {
