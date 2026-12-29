@@ -150,6 +150,22 @@ export interface SavedBrewRecord {
   flavorNotes: string[]
   flavorProfile: FlavorProfile
   palette: CoffeeExhibit['palette']
+  /** Bag from the bean cellar this cup was brewed with; its stock is derived from these links. */
+  beanId?: string
+  beanName?: string
+}
+
+export interface CoffeeBean {
+  id: string
+  name: string
+  origin: string
+  roast: RoastLevel
+  roastDate: string // Local calendar day, YYYY-MM-DD
+  initialGrams: number
+  /** Manual correction in grams for beans used or topped up outside the studio. */
+  adjustGrams: number
+  caffeineType: 'arabica' | 'robusta-blend' | 'decaf'
+  createdAt: string
 }
 
 export type AppView = 'curator' | 'gallery' | 'studio' | 'atlas' | 'archive'

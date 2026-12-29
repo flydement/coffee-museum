@@ -95,8 +95,8 @@ export const MUSEUM_SHORTCUT_ITEMS: MuseumShortcutItem[] = [
     id: 'hall-archive',
     kind: 'hall',
     title: '我的个人品鉴馆藏',
-    subtitle: '个人风味画像、想喝清单、明信片导出与 JSON 备份',
-    keywords: ['馆藏', '记录', '明信片', '备份', '想喝', 'archive'],
+    subtitle: '豆仓余量与赏味期、冲煮日历、咖啡因估算、明信片与完整备份',
+    keywords: ['馆藏', '记录', '明信片', '备份', '想喝', '豆仓', '养豆', '赏味期', '库存', '日历', '打卡', '咖啡因', 'archive', 'beans', 'calendar'],
     view: 'archive',
   },
 ]

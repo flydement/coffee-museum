@@ -17,6 +17,8 @@ import {
   POSTCARD_THEME_OPTIONS,
   renderPostcardDataUrl,
 } from '../utils/exportCard'
+import { advanceBrewClock } from '../utils/brewClock'
+import { getBeanFreshness, type BeanStock } from '../utils/cellar'
 import {
   computeRemainingFromDeadline,
   copyTextToClipboard,
@@ -80,7 +82,11 @@ interface BrewStudioProps {
   onOpenQuickFinder?: () => void
   onOpenTroubleshoot?: () => void
   onLiveStatusChange?: (status: LiveBrewStatus) => void
-  existingCount: number
+  nextCatalogSeq: number
+  beanStocks: BeanStock[]
+  /** Bag selected for this brew; empty string when none is linked. */
+  beanId: string
+  onChangeBean: (beanId: string) => void
 }
 
 export const BrewStudio = memo(function BrewStudio({
@@ -100,7 +106,10 @@ export const BrewStudio = memo(function BrewStudio({
   onOpenQuickFinder,
   onOpenTroubleshoot,
   onLiveStatusChange,
-  existingCount,
+  nextCatalogSeq,
+  beanStocks,
+  beanId,
+  onChangeBean,
 }: BrewStudioProps) {
   const { exhibits, byId, grouped, extras } = useCatalog()
   const [guideMode, setGuideMode] = useState<BrewGuideMode>(() => loadBrewGuideMode())
@@ -274,11 +283,16 @@ export const BrewStudio = memo(function BrewStudio({
       if (nextVal === remainingRef.current) return
 
       if (nextVal <= 0) {
-        remainingRef.current = 0
         if (autoAdvance) {
-          const nextIdx = stepIndex + 1
-          if (nextIdx >= coffee.steps.length) {
-            stepDeadlineMsRef.current = null
+          const clock = advanceBrewClock(
+            coffee.steps,
+            stepIndex,
+            stepDeadlineMsRef.current,
+            Date.now()
+          )
+          remainingRef.current = clock.remainingSec
+          stepDeadlineMsRef.current = clock.deadlineMs
+          if (clock.status === 'complete') {
             setRemainingSec(0)
             setIsRunning(false)
             setCompletedAt(new Date().toISOString())
@@ -287,17 +301,14 @@ export const BrewStudio = memo(function BrewStudio({
             triggerHaptic('complete')
             if (!soundMuted) playGentleChime('complete')
           } else {
-            const nextStepObj = coffee.steps[nextIdx]
-            remainingRef.current = nextStepObj.durationSec
-            stepDeadlineMsRef.current =
-              nextStepObj.durationSec > 0 ? Date.now() + nextStepObj.durationSec * 1000 : null
             triggerHaptic('step')
             if (!soundMuted) playGentleChime('step')
-            setStepIndex(nextIdx)
-            setRemainingSec(nextStepObj.durationSec)
-            setIsRunning(nextStepObj.durationSec > 0)
+            setStepIndex(clock.stepIndex)
+            setRemainingSec(clock.remainingSec)
+            setIsRunning(clock.status === 'running')
           }
         } else {
+          remainingRef.current = 0
           stepDeadlineMsRef.current = null
           setRemainingSec(0)
           setIsRunning(false)
@@ -564,10 +575,12 @@ export const BrewStudio = memo(function BrewStudio({
 
   const currentYear = useMemo(() => new Date(completedAt).getFullYear(), [completedAt])
 
+  const selectedStock = beanStocks.find((s) => s.bean.id === beanId)
+
   const handleSaveArchive = () => {
     const record: SavedBrewRecord = {
       recordId: `${coffee.id}-${Date.now()}`,
-      catalogNumber: `#${currentYear}-${String(existingCount + 1).padStart(3, '0')}`,
+      catalogNumber: `#${currentYear}-${String(nextCatalogSeq).padStart(3, '0')}`,
       coffeeId: coffee.id,
       coffeeName: coffee.name,
       englishName: coffee.englishName,
@@ -586,6 +599,9 @@ export const BrewStudio = memo(function BrewStudio({
       flavorNotes: coffee.flavorNotes,
       flavorProfile: coffee.flavorProfile,
       palette: coffee.palette,
+      ...(selectedStock
+        ? { beanId: selectedStock.bean.id, beanName: selectedStock.bean.name }
+        : {}),
     }
     onSaveToArchive(record)
     setSavedRecord(record)
@@ -597,7 +613,7 @@ export const BrewStudio = memo(function BrewStudio({
     if (savedRecord) return savedRecord
     return {
       recordId: 'preview',
-      catalogNumber: `#${currentYear}-${String(existingCount + 1).padStart(3, '0')}`,
+      catalogNumber: `#${currentYear}-${String(nextCatalogSeq).padStart(3, '0')}`,
       coffeeId: coffee.id,
       coffeeName: coffee.name,
       englishName: coffee.englishName,
@@ -622,7 +638,7 @@ export const BrewStudio = memo(function BrewStudio({
     completedAt,
     currentYear,
     deferredTastingNote,
-    existingCount,
+    nextCatalogSeq,
     rating,
     savedRecord,
     scaled.doseGrams,
@@ -783,6 +799,18 @@ export const BrewStudio = memo(function BrewStudio({
           )}
         </div>
       </div>
+
+      {!isComplete && selectedStock && (
+        <p className="studio-bean-banner">
+          <span>
+            正在使用豆仓的「{selectedStock.bean.name}」· 剩 {selectedStock.remainingGrams}g ·{' '}
+            {getBeanFreshness(selectedStock.bean)?.label}
+          </span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChangeBean('')}>
+            取消关联
+          </button>
+        </p>
+      )}
 
       {/* Interactive Taste Customizer Strip (Pro mode, before completion) */}
       {!isComplete && !isSimpleMode && (
@@ -945,6 +973,32 @@ export const BrewStudio = memo(function BrewStudio({
                   value={tastingNote}
                   onChange={(e) => setTastingNote(e.target.value)}
                 />
+
+                {beanStocks.length > 0 && (
+                  <div className="studio-bean-link">
+                    <label htmlFor="studio-bean-select">这一杯用的豆子</label>
+                    <select
+                      id="studio-bean-select"
+                      className="studio-coffee-select"
+                      value={selectedStock ? beanId : ''}
+                      onChange={(e) => onChangeBean(e.target.value)}
+                    >
+                      <option value="">不从豆仓扣除</option>
+                      {beanStocks.map(({ bean, remainingGrams }) => (
+                        <option key={bean.id} value={bean.id}>
+                          {bean.name} · 剩 {remainingGrams}g
+                        </option>
+                      ))}
+                    </select>
+                    {selectedStock && (
+                      <small>
+                        {selectedStock.remainingGrams >= scaled.doseGrams
+                          ? `收藏后扣除 ${scaled.doseGrams}g`
+                          : `豆仓只剩 ${selectedStock.remainingGrams}g，少于本次 ${scaled.doseGrams}g，可到豆仓校准余量`}
+                      </small>
+                    )}
+                  </div>
+                )}
 
                 <div style={{ display: 'flex', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
                   <button

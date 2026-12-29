@@ -129,7 +129,26 @@ export function sanitizeImportedRecord(
       typeof item.palette.accent === 'string'
         ? item.palette
         : fallbackCoffee.palette,
+    ...(typeof item.beanId === 'string' && item.beanId.trim()
+      ? {
+          beanId: item.beanId.trim(),
+          beanName: typeof item.beanName === 'string' ? item.beanName.trim() : undefined,
+        }
+      : {}),
   }
+}
+
+/**
+ * Next running number for `#YYYY-NNN`. Counting records instead would reissue a number that is
+ * still in use as soon as an older record is deleted.
+ */
+export function getNextCatalogSeq(records: readonly SavedBrewRecord[]): number {
+  return (
+    records.reduce((max, rec) => {
+      const seq = Number(/-(\d+)$/.exec(rec.catalogNumber ?? '')?.[1] ?? 0)
+      return Math.max(max, seq)
+    }, 0) + 1
+  )
 }
 
 function escapeCsvCell(value: string | number | undefined): string {
@@ -165,6 +184,7 @@ export function formatArchiveCsv(records: readonly SavedBrewRecord[]): string {
     '风味标签',
     '品鉴手记',
     '冲煮时间',
+    '使用豆子',
   ]
   const rows = records.map((r) => [
     r.catalogNumber,
@@ -182,6 +202,7 @@ export function formatArchiveCsv(records: readonly SavedBrewRecord[]): string {
     r.flavorNotes.join(' / '),
     r.tastingNote,
     r.brewedAt,
+    r.beanName ?? '',
   ])
   return `\uFEFF${[header, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\r\n')}`
 }

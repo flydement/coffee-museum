@@ -3,6 +3,7 @@ import type { LiveBrewStatus } from './components/BrewStudio'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { FlavorCurator } from './components/FlavorCurator'
 import { Header } from './components/Header'
+import { UpdateToast } from './components/UpdateToast'
 import { CatalogProvider } from './context/CatalogProvider'
 import {
   CORE_COFFEE_EXHIBITS,
@@ -13,6 +14,7 @@ import type { ExhibitEditorialExtra } from './data/exhibitExtras'
 import type {
   AppView,
   AtlasSection,
+  CoffeeBean,
   CoffeeExhibit,
   DrinkCategory,
   EquipmentFilterId,
@@ -23,6 +25,9 @@ import type {
   TasteCustomizePreset,
   TemperatureStyle,
 } from './types/coffee'
+import { getNextCatalogSeq } from './utils/archive'
+import type { MuseumBackup } from './utils/backup'
+import { computeBeanStocks, sanitizeBean } from './utils/cellar'
 import { formatSeconds, setCafeAmbience, setSoundMuted } from './utils/platform'
 import { buildMuseumHash, parseMuseumHash } from './utils/router'
 import { APP_VERSION } from './utils/version'
@@ -67,7 +72,10 @@ const QUIZ_BEST_STORAGE_KEY = 'atelier_coffee_museum_quiz_best_v1'
 const MUTE_STORAGE_KEY = 'atelier_coffee_museum_muted_v1'
 const BLIND_STREAK_STORAGE_KEY = 'atelier_coffee_museum_blind_streak_v1'
 
+const BEANS_STORAGE_KEY = 'atelier_coffee_museum_beans_v1'
+
 const EMPTY_ARCHIVE: SavedBrewRecord[] = []
+const EMPTY_BEANS: CoffeeBean[] = []
 const EMPTY_WISHLIST: string[] = []
 
 // Stable codecs keep the `storage` listeners from resubscribing on every render.
@@ -109,6 +117,20 @@ const wishlistCodec: PersistedStateOptions<string[]> = {
   },
 }
 
+const beansCodec: PersistedStateOptions<CoffeeBean[]> = {
+  syncAcrossTabs: true,
+  deserialize: (raw) => {
+    if (!raw) return EMPTY_BEANS
+    try {
+      const parsed = JSON.parse(raw)
+      if (!Array.isArray(parsed)) return EMPTY_BEANS
+      return parsed.map(sanitizeBean).filter((bean): bean is CoffeeBean => bean !== null)
+    } catch {
+      return EMPTY_BEANS
+    }
+  },
+}
+
 const themeCodec: PersistedStateOptions<MuseumTheme> = {
   syncAcrossTabs: true,
   serialize: rawStringCodec.serialize,
@@ -146,6 +168,13 @@ function resolveInitialRoute() {
   return parseMuseumHash(window.location.hash, CORE_COFFEE_EXHIBITS)
 }
 
+/** A deep link whose id is not in `known` yet, i.e. it may live in the lazy expansion catalog. */
+function isUnresolvedDeepLink(hash: string, known: readonly CoffeeExhibit[]): boolean {
+  if (!/^#\/?(exhibit|studio)\/./.test(hash)) return false
+  const parsed = parseMuseumHash(hash, known)
+  return !parsed.exhibitId && !parsed.brewCoffeeId
+}
+
 export default function App() {
   const [catalog, setCatalog] = useState<CoffeeExhibit[]>(CORE_COFFEE_EXHIBITS)
   const [exhibitExtras, setExhibitExtras] = useState<Record<string, ExhibitEditorialExtra> | null>(
@@ -153,7 +182,7 @@ export default function App() {
   )
   const catalogRef = useRef<CoffeeExhibit[]>(CORE_COFFEE_EXHIBITS)
   const [initialRoute] = useState(() => resolveInitialRoute())
-  const isPoppingHistoryRef = useRef(false)
+  const [initialHash] = useState(() => window.location.hash)
   const hasSyncedInitialHashRef = useRef(false)
 
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view)
@@ -213,6 +242,7 @@ export default function App() {
   const [hasActiveBrew, setHasActiveBrew] = useState<boolean>(
     Boolean(initialRoute.brewCoffeeId)
   )
+  const activeBrewCoffeeIdRef = useRef(activeBrewCoffee.id)
   const [liveBrewStatus, setLiveBrewStatus] = useState<LiveBrewStatus>({
     isRunning: false,
     isComplete: false,
@@ -232,6 +262,12 @@ export default function App() {
     EMPTY_WISHLIST,
     wishlistCodec
   )
+  const [beans, setBeans] = usePersistedState<CoffeeBean[]>(
+    BEANS_STORAGE_KEY,
+    EMPTY_BEANS,
+    beansCodec
+  )
+  const [activeBeanId, setActiveBeanId] = useState('')
   const [bestQuizScore, setBestQuizScore] = usePersistedState<number>(
     QUIZ_BEST_STORAGE_KEY,
     0,
@@ -246,6 +282,10 @@ export default function App() {
   useEffect(() => {
     archiveRef.current = archive
   }, [archive])
+
+  useEffect(() => {
+    activeBrewCoffeeIdRef.current = activeBrewCoffee.id
+  }, [activeBrewCoffee.id])
 
   // Keep browser tab & PWA title bar informative (including live brew countdown when running)
   useEffect(() => {
@@ -304,28 +344,23 @@ export default function App() {
     })
     if (!hasSyncedInitialHashRef.current) {
       hasSyncedInitialHashRef.current = true
+      // Keep the shared URL until the expansion catalog can resolve it (see hydration below)
+      if (isUnresolvedDeepLink(initialHash, CORE_COFFEE_EXHIBITS)) return
       if (window.location.hash !== nextHash) {
         window.history.replaceState(null, '', nextHash)
       }
       return
     }
-    if (isPoppingHistoryRef.current) {
-      isPoppingHistoryRef.current = false
-      return
-    }
     if (window.location.hash !== nextHash) {
       window.history.pushState(null, '', nextHash)
     }
-  }, [activeBrewCoffee.id, activeView, atlasSection, inspectedCoffee?.id])
+  }, [activeBrewCoffee.id, activeView, atlasSection, initialHash, inspectedCoffee?.id])
 
   // Progressively hydrate the expansion exhibits + editorial extras after first paint
   // (or immediately for deep links that target an expansion-only id)
   useEffect(() => {
     let cancelled = false
-    const rawHash = window.location.hash
-    const needsImmediateDeepLink =
-      (rawHash.startsWith('#exhibit/') && !initialRoute.exhibitId) ||
-      (rawHash.startsWith('#studio/') && !initialRoute.brewCoffeeId)
+    const needsImmediateDeepLink = isUnresolvedDeepLink(initialHash, CORE_COFFEE_EXHIBITS)
 
     const hydrateCatalog = () => {
       void Promise.all([loadFullCoffeeCatalog(), loadExhibitExtras()]).then(([full, extras]) => {
@@ -333,7 +368,8 @@ export default function App() {
         catalogRef.current = full
         setCatalog(full)
         setExhibitExtras(extras)
-        if (needsImmediateDeepLink) {
+        // Skip when the visitor already navigated elsewhere while the catalog was loading
+        if (needsImmediateDeepLink && window.location.hash === initialHash) {
           const resolved = parseMuseumHash(window.location.hash, full)
           if (resolved.view === 'gallery' && resolved.exhibitId) {
             const match = full.find((c) => c.id === resolved.exhibitId) ?? null
@@ -344,6 +380,8 @@ export default function App() {
               setActiveBrewCoffee(match)
               setHasActiveBrew(true)
             }
+          } else {
+            window.history.replaceState(null, '', buildMuseumHash(resolved))
           }
         }
       })
@@ -373,14 +411,34 @@ export default function App() {
       cancelled = true
       clearTimeout(timerId)
     }
-  }, [initialRoute.brewCoffeeId, initialRoute.exhibitId])
+  }, [initialHash])
 
   // Support browser Back/Forward, Android swipe-back, and external hash changes
   useEffect(() => {
+    let disposed = false
     const syncFromLocationHash = () => {
-      isPoppingHistoryRef.current = true
       const currentCatalog = catalogRef.current
-      const parsed = parseMuseumHash(window.location.hash, currentCatalog)
+      const requestedHash = window.location.hash
+      if (
+        currentCatalog === CORE_COFFEE_EXHIBITS &&
+        isUnresolvedDeepLink(requestedHash, currentCatalog)
+      ) {
+        void loadFullCoffeeCatalog().then((full) => {
+          if (disposed || window.location.hash !== requestedHash) return
+          catalogRef.current = full
+          setCatalog(full)
+          syncFromLocationHash()
+        })
+        return
+      }
+      const parsed = parseMuseumHash(requestedHash, currentCatalog)
+      // Canonicalize in place, so the state-driven sync effect sees a matching URL and does not
+      // push a duplicate entry that would trap the Back button.
+      const canonicalHash = buildMuseumHash({
+        ...parsed,
+        brewCoffeeId: parsed.brewCoffeeId ?? activeBrewCoffeeIdRef.current,
+      })
+      if (requestedHash !== canonicalHash) window.history.replaceState(null, '', canonicalHash)
       setActiveView(parsed.view)
       if (parsed.view === 'studio') {
         setStudioMounted(true)
@@ -407,6 +465,7 @@ export default function App() {
     window.addEventListener('hashchange', syncFromLocationHash)
     window.addEventListener('popstate', syncFromLocationHash)
     return () => {
+      disposed = true
       window.removeEventListener('hashchange', syncFromLocationHash)
       window.removeEventListener('popstate', syncFromLocationHash)
     }
@@ -508,8 +567,10 @@ export default function App() {
     (
       coffee: CoffeeExhibit,
       servings = 1,
-      tastePreset: TasteCustomizePreset = 'standard'
+      tastePreset: TasteCustomizePreset = 'standard',
+      beanId = ''
     ) => {
+      setActiveBeanId(beanId)
       setActiveBrewCoffee(coffee)
       setActiveServings(servings)
       setActiveTastePreset(tastePreset)
@@ -614,7 +675,26 @@ export default function App() {
     [setArchive]
   )
 
-  const handleImportRecords = useCallback((incoming: SavedBrewRecord[]) => {
+  const handleSaveBean = useCallback((bean: CoffeeBean) => {
+    setBeans((prev) =>
+      prev.some((b) => b.id === bean.id)
+        ? prev.map((b) => (b.id === bean.id ? bean : b))
+        : [bean, ...prev]
+    )
+  }, [setBeans])
+
+  const handleDeleteBean = useCallback((beanId: string) => {
+    setBeans((prev) => prev.filter((b) => b.id !== beanId))
+    setActiveBeanId((prev) => (prev === beanId ? '' : prev))
+  }, [setBeans])
+
+  const handleBrewWithBean = useCallback(
+    (coffee: CoffeeExhibit, beanId: string) => handleStartBrew(coffee, 1, 'standard', beanId),
+    [handleStartBrew]
+  )
+
+  const handleImportBackup = useCallback((backup: MuseumBackup) => {
+    const incoming = backup.records
     const existingIds = new Set(archiveRef.current.map((r) => r.recordId))
     const newOnes = incoming.filter((r) => !existingIds.has(r.recordId))
     if (newOnes.length > 0) {
@@ -624,11 +704,20 @@ export default function App() {
         return uniqueNew.length > 0 ? [...uniqueNew, ...prev] : prev
       })
     }
+    // Existing bags win over imported ones: the local copy may carry newer corrections
+    setBeans((prev) => {
+      const known = new Set(prev.map((b) => b.id))
+      const fresh = backup.beans.filter((b) => !known.has(b.id))
+      return fresh.length > 0 ? [...prev, ...fresh] : prev
+    })
+    setWishlist((prev) => Array.from(new Set([...prev, ...backup.wishlist])))
+    setBestQuizScore((prev) => Math.max(prev, backup.bestQuizScore))
+    setBestBlindStreak((prev) => Math.max(prev, backup.bestBlindStreak))
     return {
       added: newOnes.length,
       skipped: incoming.length - newOnes.length,
     }
-  }, [setArchive])
+  }, [setArchive, setBeans, setBestBlindStreak, setBestQuizScore, setWishlist])
 
   const handleFinishQuiz = useCallback((score: number) => {
     setBestQuizScore((prev) => Math.max(prev, score))
@@ -637,6 +726,9 @@ export default function App() {
   const handleBlindStreak = useCallback((streak: number) => {
     setBestBlindStreak((prev) => Math.max(prev, streak))
   }, [setBestBlindStreak])
+
+  const beanStocks = useMemo(() => computeBeanStocks(beans, archive), [archive, beans])
+  const nextCatalogSeq = useMemo(() => getNextCatalogSeq(archive), [archive])
 
   return (
     <CatalogProvider exhibits={catalog} extras={exhibitExtras}>
@@ -726,7 +818,10 @@ export default function App() {
                     onOpenQuickFinder={handleOpenQuickFinder}
                     onOpenTroubleshoot={handleOpenTroubleshoot}
                     onLiveStatusChange={setLiveBrewStatus}
-                    existingCount={archive.length}
+                    nextCatalogSeq={nextCatalogSeq}
+                    beanStocks={beanStocks}
+                    beanId={activeBeanId}
+                    onChangeBean={setActiveBeanId}
                   />
                 </div>
               )}
@@ -748,10 +843,15 @@ export default function App() {
                 <TastingArchive
                   records={archive}
                   wishlistIds={wishlistIds}
+                  beanStocks={beanStocks}
+                  onSaveBean={handleSaveBean}
+                  onDeleteBean={handleDeleteBean}
+                  onBrewWithBean={handleBrewWithBean}
                   bestQuizScore={bestQuizScore}
+                  bestBlindStreak={bestBlindStreak}
                   onDeleteRecord={handleDeleteRecord}
                   onUpdateRecord={handleUpdateRecord}
-                  onImportRecords={handleImportRecords}
+                  onImportBackup={handleImportBackup}
                   onToggleWishlist={handleToggleWishlist}
                   onInspectCoffee={handleInspectFromCurator}
                   onApplyFlavorPortrait={handleApplyFlavorPortrait}
@@ -803,6 +903,8 @@ export default function App() {
             <ShortcutHelpModal open={shortcutHelpOpen} onClose={handleCloseShortcutHelp} />
           </Suspense>
         )}
+
+        <UpdateToast brewing={liveBrewStatus.isRunning && !liveBrewStatus.isComplete} />
 
         <footer className="museum-footer">
           <div className="museum-footer-inner">

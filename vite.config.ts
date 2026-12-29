@@ -1,9 +1,35 @@
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+
+/** Injects the hashed build files into dist/sw.js so every hall works offline after one visit. */
+function precacheManifest(): Plugin {
+  return {
+    name: 'precache-manifest',
+    apply: 'build',
+    writeBundle(options, bundle) {
+      const outDir = options.dir ?? 'dist'
+      const files = Object.keys(bundle)
+        .filter((file) => file === 'index.html' || file.startsWith('assets/'))
+        .sort()
+      const swPath = join(outDir, 'sw.js')
+      const source = readFileSync(swPath, 'utf8')
+      const hash = createHash('sha256').update(source)
+      for (const file of files) hash.update(file).update(readFileSync(join(outDir, file)))
+      const output = source
+        .replace('__BUILD_ID__', hash.digest('hex').slice(0, 12))
+        .replace('/* __BUILD_ASSETS__ */', files.map((file) => JSON.stringify(`./${file}`)).join(', '))
+      if (output.includes('__BUILD_')) throw new Error('sw.js precache placeholders are missing')
+      writeFileSync(swPath, output)
+    },
+  }
+}
 
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), precacheManifest()],
   build: {
     // Keep the first paint small: the entry only needs React + the 61 core exhibits, while the
     // 93 expansion exhibits, editorial extras and Atlas data stay behind dynamic imports.
