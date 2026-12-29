@@ -1,7 +1,7 @@
 /* ==================== v7.0 Performance, Blind Tasting & Shortcut Help ==================== */
 
 /*
- * Off-screen gallery cards skip layout & paint entirely. With 154 exhibits expanded the grid used
+ * Off-screen gallery cards skip layout & paint entirely. With every exhibit expanded the grid used
  * to lay out every card up front; `content-visibility` keeps first render cheap while
  * `contain-intrinsic-size` preserves a stable scrollbar height.
  */

@@ -30,6 +30,9 @@ const METHOD_CALC_STYLE: Record<BrewMethod, BrewCalcStyleId> = {
   phin: 'moka-phin',
   clever: 'immersion',
   mug: 'mug-steep',
+  nel: 'pourover',
+  icedrip: 'coldbrew',
+  claypot: 'moka-phin',
 }
 
 function inferCaffeineType(coffee: CoffeeExhibit | undefined): BeanCaffeineTypeId {

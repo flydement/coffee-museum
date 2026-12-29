@@ -1668,6 +1668,176 @@ export const BrewAnimation = memo(function BrewAnimation({
     )
   }
 
+  // 6b. Flannel (nel) hoop pouring drop by drop into a glass server
+  if (coffee.method === 'nel') {
+    const fillH = Math.round((fillPercent / 100) * 62)
+    const fillY = 238 - fillH
+    const dripping = activePour || step.phase === 'bloom'
+    return (
+      <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="法兰绒滤布手冲实时动态演示">
+        <defs>
+          <clipPath id={clipId('nel-server')}>
+            <path d="M120 170 H200 L214 228 C216 236 210 240 202 240 H118 C110 240 104 236 106 228 Z" />
+          </clipPath>
+        </defs>
+        <rect x="80" y="242" width="160" height="11" rx="5.5" fill="#C9A87D" stroke="#6E4E34" strokeWidth="1.5" />
+
+        <g
+          transform={activePour ? 'translate(-4, 4) rotate(-6 244 40)' : 'translate(0, 0)'}
+          style={{ transition: 'transform 0.5s ease' }}
+        >
+          <path d="M280 48 C246 48, 226 24, 200 34 C186 39, 176 48, 168 54" stroke="#9E5E32" strokeWidth="7" strokeLinecap="round" fill="none" />
+          <ellipse cx="286" cy="54" rx="18" ry="23" fill="#B56E3B" stroke="#5A341C" strokeWidth="2" />
+        </g>
+        {activePour && (
+          <path className="svg-pour-stream" d="M165 56 Q160 72 160 90" stroke="#D6E6EE" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+        )}
+
+        {/* Cloth sock hanging from a wire hoop with a wooden handle */}
+        <path d="M112 86 L60 74" stroke="#8A5A34" strokeWidth="9" strokeLinecap="round" />
+        <path d="M112 86 C114 124, 140 154, 160 160 C180 154, 206 124, 208 86 Z" fill="#F6ECD8" stroke="#8C7458" strokeWidth="2.2" strokeLinejoin="round" />
+        <path d="M122 100 C128 126, 146 144, 160 150 C174 144, 192 126, 198 100 Z" fill={liquid} opacity="0.88" />
+        <path d="M134 88 C136 116, 150 142, 158 154 M186 88 C184 116, 170 142, 162 154" stroke="#D9C6A2" strokeWidth="1.4" fill="none" />
+        <ellipse cx="160" cy="86" rx="48" ry="9" fill="none" stroke="#A7947A" strokeWidth="3" />
+        <ellipse cx="160" cy="100" rx="38" ry={step.isBlooming ? 8 : 6} fill={step.isBlooming ? crema : '#4A2814'} />
+        {step.isBlooming && (
+          <g>
+            <circle className="svg-bloom-bubble" cx="148" cy="98" r="5" fill="#F3CCA0" />
+            <circle className="svg-bloom-bubble" cx="164" cy="96" r="6.5" fill="#F7DAB5" />
+            <circle className="svg-bloom-bubble" cx="177" cy="99" r="4.4" fill="#F3CCA0" />
+          </g>
+        )}
+
+        {dripping && <circle className="svg-drip" cx="160" cy="164" r="3.2" fill={liquid} />}
+
+        <path d="M120 170 H200 L214 228 C216 236 210 240 202 240 H118 C110 240 104 236 106 228 Z" fill="rgba(255,255,255,0.66)" stroke="#463125" strokeWidth="2.3" />
+        <g clipPath={`url(#${clipId('nel-server')})`}>
+          <rect x="98" y={fillY} width="124" height={fillH + 8} fill={liquid} style={{ transition: 'y 0.4s linear, height 0.4s linear' }} />
+          <rect x="98" y={fillY} width="124" height={step.hasMilk ? 13 : 4} fill={step.hasMilk ? '#FBF3E2' : crema} opacity="0.92" style={{ transition: 'y 0.4s linear' }} />
+          {step.hasIce && (
+            <g fill="#FFFFFF" fillOpacity="0.72" stroke="#B6CAD2" strokeWidth="1.4">
+              <rect x="126" y="206" width="22" height="22" rx="4" transform="rotate(-10 137 217)" />
+              <rect x="158" y="204" width="24" height="24" rx="4" transform="rotate(12 170 216)" />
+            </g>
+          )}
+        </g>
+        <SteamCurls show={step.hasSteam} y={74} />
+      </svg>
+    )
+  }
+
+  // 6c. Kyoto ice-drip tower: ice globe -> grounds column -> carafe
+  if (coffee.method === 'icedrip') {
+    const isSteeping = step.phase === 'extract' && step.isPouring
+    const served = step.phase === 'finish' || (step.phase === 'extract' && !step.isPouring)
+    const carafeH = Math.round((fillPercent / 100) * 44)
+    const carafeY = 234 - carafeH
+    const waterH = served ? 0 : isSteeping ? Math.round(40 * (1 - stepProgress)) : 40
+    return (
+      <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="冰滴塔低温滴滤实时动态演示">
+        <defs>
+          <clipPath id={clipId('drip-globe')}>
+            <path d="M130 26 H190 C200 40 200 62 184 74 H136 C120 62 120 40 130 26 Z" />
+          </clipPath>
+          <clipPath id={clipId('drip-carafe')}>
+            <path d="M146 182 H174 V192 C190 198 198 212 198 224 C198 232 192 236 184 236 H136 C128 236 122 232 122 224 C122 212 130 198 146 192 Z" />
+          </clipPath>
+        </defs>
+
+        {/* Wooden stand */}
+        <g stroke="#6E4E34" strokeWidth="1.5" fill="#B98C5C">
+          <rect x="88" y="18" width="8" height="228" rx="3" />
+          <rect x="224" y="18" width="8" height="228" rx="3" />
+          <rect x="82" y="12" width="156" height="8" rx="3" />
+          <rect x="90" y="76" width="140" height="6" rx="2.5" />
+          <rect x="90" y="162" width="140" height="6" rx="2.5" />
+          <rect x="74" y="240" width="172" height="11" rx="5" />
+        </g>
+
+        {/* Ice water globe */}
+        <path d="M130 26 H190 C200 40 200 62 184 74 H136 C120 62 120 40 130 26 Z" fill="rgba(255,255,255,0.7)" stroke="#463125" strokeWidth="2" />
+        <g clipPath={`url(#${clipId('drip-globe')})`}>
+          <rect x="116" y={74 - waterH} width="88" height={waterH + 2} fill="#BFDCE8" opacity="0.85" style={{ transition: 'y 0.4s linear, height 0.4s linear' }} />
+          {waterH > 12 && (
+            <g fill="#FFFFFF" fillOpacity="0.85" stroke="#9DBBC7" strokeWidth="1.3">
+              <rect x="138" y={70 - waterH} width="16" height="16" rx="3" transform={`rotate(-12 146 ${78 - waterH})`} />
+              <rect x="160" y={68 - waterH} width="18" height="18" rx="3" transform={`rotate(10 169 ${77 - waterH})`} />
+            </g>
+          )}
+        </g>
+        <rect x="156" y="82" width="8" height="10" rx="2" fill="#C28C4D" stroke="#463125" strokeWidth="1.3" />
+        <path d="M164 87 H176" stroke="#C28C4D" strokeWidth="3.4" strokeLinecap="round" />
+        {activePour && <circle className="svg-drip" cx="160" cy="96" r="2.8" fill="#7FB1C6" />}
+
+        {/* Grounds column */}
+        <rect x="140" y="104" width="40" height="56" rx="5" fill="rgba(255,255,255,0.7)" stroke="#463125" strokeWidth="2" />
+        <rect x="143" y="114" width="34" height="40" rx="2" fill="#3E2110" />
+        <rect x="143" y="110" width="34" height="4" rx="1.5" fill="#F8EFE0" />
+        {isSteeping && (
+          <rect x="143" y="114" width="34" height={Math.round(8 + 32 * Math.min(1, stepProgress * 2))} rx="2" fill={liquid} opacity="0.55" />
+        )}
+        {activePour && step.phase === 'extract' && <circle className="svg-drip" cx="160" cy="172" r="2.8" fill={liquid} />}
+
+        {/* Carafe */}
+        <path d="M146 182 H174 V192 C190 198 198 212 198 224 C198 232 192 236 184 236 H136 C128 236 122 232 122 224 C122 212 130 198 146 192 Z" fill="rgba(255,255,255,0.7)" stroke="#463125" strokeWidth="2.2" />
+        <g clipPath={`url(#${clipId('drip-carafe')})`}>
+          <rect x="118" y={carafeY} width="84" height={carafeH + 6} fill={liquid} style={{ transition: 'y 0.4s linear, height 0.4s linear' }} />
+          <rect x="118" y={carafeY} width="84" height="3" fill={crema} opacity="0.7" style={{ transition: 'y 0.4s linear' }} />
+        </g>
+      </svg>
+    )
+  }
+
+  // 6d. Clay pot over a small flame (Ethiopian jebena / Mexican olla)
+  if (coffee.method === 'claypot') {
+    const isPouringOut = step.phase === 'finish'
+    // Settling and off-heat steeping share phases with boiling, so the flame follows step ids
+    const flame = step.id === 'heat' || step.id === 'boil' || step.id === 'infuse'
+    const cupH = isPouringOut ? Math.round(4 + stepProgress * 18) : 0
+    return (
+      <svg viewBox="0 0 320 270" width="100%" style={{ maxWidth: 340 }} aria-label="陶壶慢煮实时动态演示">
+        <rect x="70" y="242" width="184" height="11" rx="5.5" fill="#C9A87D" stroke="#6E4E34" strokeWidth="1.5" />
+        {/* Small clay brazier the pot rests on */}
+        <path d="M100 210 H192 L184 242 H108 Z" fill="#B97A50" stroke="#5A341C" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M124 242 V232 C124 222 134 218 146 218 C158 218 168 222 168 232 V242 Z" fill="#33201A" />
+        {flame && (
+          <g transform="translate(58 95) scale(0.62)">
+            <path d="M118 236 Q112 222 122 212 Q126 222 130 226 Q132 214 142 206 Q148 218 150 226 Q156 214 164 210 Q170 224 168 236 Z" fill="#D97836" opacity="0.9" />
+            <path d="M132 236 Q130 226 142 218 Q152 228 152 236 Z" fill="#F4C262" />
+          </g>
+        )}
+
+        <g transform={isPouringOut ? 'translate(4 -10) rotate(14 146 180)' : undefined} style={{ transition: 'transform 0.5s ease' }}>
+          {/* Handle, long neck, spout and round belly */}
+          <path d="M132 104 C98 104, 88 146, 106 166" stroke="#2E1C14" strokeWidth="8" strokeLinecap="round" fill="none" />
+          <path d="M176 152 C192 146, 198 130, 208 118" stroke="#3B251B" strokeWidth="10" strokeLinecap="round" fill="none" />
+          <path d="M134 62 H158 L162 120 C186 128 200 150 200 174 C200 200 176 216 146 216 C116 216 92 200 92 174 C92 150 106 128 130 120 Z" fill="#4B3024" stroke="#24150E" strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M108 160 C118 150, 174 150, 184 160 M104 174 H188" stroke={accent} strokeWidth="2" fill="none" opacity="0.8" />
+          <path d="M112 152 C106 164, 106 182, 114 194" stroke="#8E6A55" strokeWidth="3" strokeLinecap="round" fill="none" opacity="0.7" />
+          <ellipse cx="146" cy="62" rx="13" ry="4" fill={step.isBlooming ? crema : '#1C100A'} stroke="#24150E" strokeWidth="1.8" />
+          {step.isBlooming && (
+            <g>
+              <circle className="svg-bloom-bubble" cx="141" cy="59" r="4" fill="#F3CCA0" />
+              <circle className="svg-bloom-bubble" cx="151" cy="58" r="4.6" fill="#F7DAB5" />
+            </g>
+          )}
+        </g>
+
+        {/* Handle-less sini cup */}
+        <path d="M214 212 H256 L250 238 C249 241 246 242 243 242 H227 C224 242 221 241 220 238 Z" fill="#FCF9F3" stroke="#463125" strokeWidth="2" strokeLinejoin="round" />
+        {cupH > 0 && (
+          <g>
+            <path d={`M${219 - cupH * 0.12} ${238 - cupH} H${251 + cupH * 0.12} L249 238 H221 Z`} fill={liquid} />
+            {activePour && (
+              <path className="svg-pour-stream" d="M222 136 Q236 158 235 222" stroke={liquid} strokeWidth="3.4" strokeLinecap="round" fill="none" />
+            )}
+          </g>
+        )}
+        <SteamCurls show={step.hasSteam && !isPouringOut} y={50} />
+      </svg>
+    )
+  }
+
   // 7. Classic Octagonal Moka Pot
   const upperFill = Math.round((fillPercent / 100) * 66)
   return (

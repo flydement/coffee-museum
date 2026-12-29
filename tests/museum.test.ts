@@ -72,8 +72,8 @@ import { getCatalogIndex, getExhibitById } from '../src/utils/catalogIndex.ts'
 import { flavorDistance } from '../src/utils/platform.ts'
 
 describe('Coffee Museum Catalog & Data Integrity', () => {
-  it('has 154 unique exhibits across 4 categories with valid steps, moods, and editorial extras', () => {
-    assert.equal(COFFEE_EXHIBITS.length, 154)
+  it('has 180 unique exhibits across 4 categories with valid steps, moods, and editorial extras', () => {
+    assert.equal(COFFEE_EXHIBITS.length, 180)
     const ids = new Set<string>()
     const nos = new Set<string>()
     const names = new Set<string>()
@@ -118,18 +118,18 @@ describe('Coffee Museum Catalog & Data Integrity', () => {
       }
     }
 
-    assert.equal(categoryCounts.get('手冲黑咖'), 40)
-    assert.equal(categoryCounts.get('意式奶咖'), 37)
-    assert.equal(categoryCounts.get('冰爽特调'), 38)
-    assert.equal(categoryCounts.get('复古器具'), 39)
+    assert.equal(categoryCounts.get('手冲黑咖'), 43)
+    assert.equal(categoryCounts.get('意式奶咖'), 40)
+    assert.equal(categoryCounts.get('冰爽特调'), 45)
+    assert.equal(categoryCounts.get('复古器具'), 52)
   })
 
-  it('covers 15 distinct brew methods, 11 richly populated equipment filter groups, 4 zero-filter mug drinks, 10 Vietnamese Phin drinks, and v6.0+ exhibits', () => {
+  it('covers 18 distinct brew methods, 14 richly populated equipment filter groups, 5 zero-filter mug drinks, 11 Phin-style drinks, and v6.0+ exhibits', () => {
     const methods = new Set(COFFEE_EXHIBITS.map((c) => c.method))
-    assert.equal(methods.size, 15)
+    assert.equal(methods.size, 18)
 
-    // Verify EQUIPMENT_FILTER_GROUPS partition all 15 brew methods cleanly and sum to 154
-    assert.equal(EQUIPMENT_FILTER_GROUPS.length, 11)
+    // Verify EQUIPMENT_FILTER_GROUPS partition all 18 brew methods cleanly and sum to 180
+    assert.equal(EQUIPMENT_FILTER_GROUPS.length, 14)
     const coveredMethods = new Set<string>()
     let totalMatched = 0
     for (const group of EQUIPMENT_FILTER_GROUPS) {
@@ -141,12 +141,12 @@ describe('Coffee Museum Catalog & Data Integrity', () => {
       assert.ok(matched.length >= 3, `Equipment filter ${group.id} matches fewer than 3 exhibits (${matched.length})`)
       totalMatched += matched.length
     }
-    assert.equal(coveredMethods.size, 15)
-    assert.equal(totalMatched, 154)
+    assert.equal(coveredMethods.size, 18)
+    assert.equal(totalMatched, 180)
 
-    // Verify key equipment group counts (including 4 zero-filter mug-steep drinks)
+    // Verify key equipment group counts (including 5 zero-filter mug-steep drinks)
     const mugDrinks = COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'mug'))
-    assert.equal(mugDrinks.length, 4)
+    assert.equal(mugDrinks.length, 5)
     assert.equal(getEquipmentGroupForMethod('mug').label, '马克杯直冲')
     for (const mugCoffee of mugDrinks) {
       assert.equal(mugCoffee.method, 'mug')
@@ -157,13 +157,13 @@ describe('Coffee Museum Catalog & Data Integrity', () => {
         `Mug coffee ${mugCoffee.id} should not require filter paper`
       )
     }
-    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'phin')).length, 10)
-    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'frenchpress')).length, 6)
-    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'moka')).length, 5)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'phin')).length, 11)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'frenchpress')).length, 7)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'moka')).length, 6)
     assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'syphon')).length, 5)
-    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'clever')).length, 5)
-    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'aeropress')).length, 5)
-    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'turkish')).length, 3)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'clever')).length, 6)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'aeropress')).length, 6)
+    assert.equal(COFFEE_EXHIBITS.filter((c) => matchesEquipmentFilter(c, 'turkish')).length, 4)
     assert.equal(getEquipmentGroupForMethod('phin').label, '越南滴漏壶')
 
     const yunnanHoney = COFFEE_EXHIBITS.find((c) => c.id === 'yunnan-puer-wildflower-honey')
@@ -199,9 +199,9 @@ describe('Coffee Museum Catalog & Data Integrity', () => {
     assert.equal(pour2?.isPouring, true)
   })
 
-  it('matches >= 1 exhibit for every Atlas origin (16), flavor wheel family, roast stage, and process guide', () => {
+  it('matches >= 1 exhibit for every Atlas origin (18), flavor wheel family, roast stage, and process guide', () => {
     const idSet = new Set(COFFEE_EXHIBITS.map((c) => c.id))
-    assert.equal(COFFEE_ORIGINS.length, 16)
+    assert.equal(COFFEE_ORIGINS.length, 18)
 
     for (const origin of COFFEE_ORIGINS) {
       const matched = COFFEE_EXHIBITS.filter((c) =>
@@ -297,7 +297,7 @@ describe('Brewing & Matching Algorithms', () => {
     assert.ok(yirgaScore > mandScore, `Expected yirga (${yirgaScore}) > mandheling (${mandScore})`)
   })
 
-  it('computes all 10 curator badges and archive yearbook report accurately', () => {
+  it('computes all 11 curator badges and archive yearbook report accurately', () => {
     const makeRec = (coffeeId: string, idx: number): SavedBrewRecord => {
       const c = COFFEE_EXHIBITS.find((x) => x.id === coffeeId)!
       return {
@@ -334,7 +334,7 @@ describe('Brewing & Matching Algorithms', () => {
     ].map(makeRec)
 
     const badges = computeCuratorBadges(sampleRecords, COFFEE_EXHIBITS, 5)
-    assert.equal(badges.length, 10)
+    assert.equal(badges.length, 11)
     assert.equal(badges.find((b) => b.id === 'first-cup')?.unlocked, true)
     assert.equal(badges.find((b) => b.id === 'pour-over-poet')?.unlocked, true)
     assert.equal(badges.find((b) => b.id === 'milk-alchemist')?.unlocked, true)
@@ -347,7 +347,7 @@ describe('Brewing & Matching Algorithms', () => {
     assert.equal(badges.find((b) => b.id === 'sommelier-scholar')?.unlocked, true)
 
     const yearbook = formatArchiveSummaryText(sampleRecords, COFFEE_EXHIBITS.length, badges)
-    assert.ok(yearbook.includes('8 / 154'))
+    assert.ok(yearbook.includes('8 / 180'))
     assert.ok(yearbook.includes('南洋滴漏旅人'))
 
     const calcShare = formatBrewCalcShareText(calculateBrewMetrics('iced-pourover', 16, 15, 'arabica'))
@@ -467,11 +467,11 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
     )
     assert.equal(
       searchMuseumCatalog('越南壶', COFFEE_EXHIBITS, 20).exhibits.filter((c) => c.method === 'phin').length,
-      10
+      11
     )
     assert.equal(
       searchMuseumCatalog('法式壶', COFFEE_EXHIBITS, 20).exhibits.filter((c) => c.method === 'frenchpress').length,
-      6
+      7
     )
     assert.equal(
       searchMuseumCatalog('顺化海盐', COFFEE_EXHIBITS).exhibits[0]?.id,
@@ -519,7 +519,7 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
 
     // Zero-filter direct mug-brew search across everyday phrases & synonyms
     const filterlessHits = searchMuseumCatalog('免滤纸', COFFEE_EXHIBITS, 10)
-    assert.equal(filterlessHits.exhibits.filter((c) => c.method === 'mug').length, 4)
+    assert.equal(filterlessHits.exhibits.filter((c) => c.method === 'mug').length, 5)
     assert.ok(
       searchMuseumCatalog('不需要滤纸 杯子', COFFEE_EXHIBITS).exhibits.some(
         (c) => c.id === 'brazil-cerrado-mug-steep'
@@ -616,7 +616,7 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
     assert.ok(robusta.estCaffeineMg > arabica.estCaffeineMg)
     assert.ok(arabica.estCaffeineMg > decaf.estCaffeineMg * 10)
 
-    // All 16 Atlas origins have valid collision-free label placement metadata
+    // All 18 Atlas origins have valid collision-free label placement metadata
     for (const origin of COFFEE_ORIGINS) {
       assert.equal(typeof origin.labelDx, 'number')
       assert.equal(typeof origin.labelDy, 'number')
@@ -838,20 +838,20 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
     })
   })
 
-  it('hydrates full 154-exhibit catalog and extras cleanly via catalogLoader', async () => {
-    assert.equal(TOTAL_CATALOG_COUNT, 154)
+  it('hydrates full 180-exhibit catalog and extras cleanly via catalogLoader', async () => {
+    assert.equal(TOTAL_CATALOG_COUNT, 180)
     assert.equal(CORE_COFFEE_EXHIBITS.length, 61)
     const coreMethods = new Set(CORE_COFFEE_EXHIBITS.map((c) => c.method))
-    assert.equal(coreMethods.size, 15)
+    assert.equal(coreMethods.size, 16)
 
     const full = await loadFullCoffeeCatalog()
-    assert.equal(full.length, 154)
-    assert.equal(getCachedFullCatalog().length, 154)
+    assert.equal(full.length, 180)
+    assert.equal(getCachedFullCatalog().length, 180)
     assert.equal(full[0].id, COFFEE_EXHIBITS[0].id)
     assert.equal(full[153].id, COFFEE_EXHIBITS[153].id)
 
     const extras = await loadExhibitExtras()
-    assert.equal(Object.keys(extras).length, 154)
+    assert.equal(Object.keys(extras).length, 180)
   })
 
   it('guards calculator and beginner household conversions against NaN/Infinity inputs', () => {
@@ -900,30 +900,30 @@ describe('Hash Routing, Quick Search & Archive Sanitization', () => {
 describe('v7.0 Shared Catalog Index & Blind Tasting', () => {
   it('builds one memoized catalog index with consistent counts, id map and category grouping', () => {
     const index = getCatalogIndex(COFFEE_EXHIBITS)
-    assert.equal(index.exhibits.length, 154)
-    assert.equal(index.indexed.length, 154)
-    assert.equal(index.byId.size, 154)
-    assert.equal(index.categoryCounts.全部, 154)
+    assert.equal(index.exhibits.length, 180)
+    assert.equal(index.indexed.length, 180)
+    assert.equal(index.byId.size, 180)
+    assert.equal(index.categoryCounts.全部, 180)
     assert.equal(
       index.categoryCounts.手冲黑咖 +
         index.categoryCounts.意式奶咖 +
         index.categoryCounts.冰爽特调 +
         index.categoryCounts.复古器具,
-      154
+      180
     )
 
     // Equipment counts partition every exhibit exactly once
     const equipmentTotal = Object.entries(index.equipmentCounts)
       .filter(([id]) => id !== 'all')
       .reduce((sum, [, count]) => sum + count, 0)
-    assert.equal(equipmentTotal, 154)
-    assert.equal(index.equipmentCounts.all, 154)
+    assert.equal(equipmentTotal, 180)
+    assert.equal(index.equipmentCounts.all, 180)
 
-    // Grouped catalog covers all 154 exhibits across the 4 drink categories
+    // Grouped catalog covers all 180 exhibits across the 4 drink categories
     assert.equal(index.grouped.length, 4)
     assert.equal(
       index.grouped.reduce((sum, group) => sum + group.items.length, 0),
-      154
+      180
     )
     for (const group of index.grouped) {
       assert.ok(group.items.every((item) => item.category === group.label))

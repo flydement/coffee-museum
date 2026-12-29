@@ -7,10 +7,18 @@ import type {
   TasteCustomizePreset,
   TemperatureStyle,
 } from '../types/coffee'
-import { EQUIPMENT_FILTER_GROUPS, type EquipmentFilterId } from '../utils/equipment'
+import { countNewArrivals, isNewArrival } from '../utils/catalogIndex'
+import type { RecipeTunings } from '../utils/dialIn'
+import {
+  EQUIPMENT_FILTER_GROUPS,
+  matchesMyGear,
+  type EquipmentFilterId,
+  type MyGear,
+} from '../utils/equipment'
 import { playGentleChime } from '../utils/platform'
 import { matchesCatalogQuery } from '../utils/search'
 import { CupEmblem } from './Icons'
+import { MyGearBar } from './MyGearBar'
 import { CompareExhibitsModal } from './gallery/CompareExhibitsModal'
 import { ExhibitCard } from './gallery/ExhibitCard'
 import { SpecimenModal } from './gallery/SpecimenModal'
@@ -29,6 +37,11 @@ interface MuseumGalleryProps {
   initialCategory?: '全部' | DrinkCategory
   initialEquipment?: EquipmentFilterId
   initialTemperature?: 'all' | TemperatureStyle
+  initialArrivalsOnly?: boolean
+  gear: MyGear
+  onChangeGear: (gear: MyGear) => void
+  tunings: RecipeTunings
+  onResetTuning: (coffeeId: string) => void
 }
 
 const CATEGORIES: ('全部' | DrinkCategory)[] = [
@@ -60,6 +73,11 @@ export const MuseumGallery = memo(function MuseumGallery({
   initialCategory = '全部',
   initialEquipment = 'all',
   initialTemperature = 'all',
+  initialArrivalsOnly = false,
+  gear,
+  onChangeGear,
+  tunings,
+  onResetTuning,
 }: MuseumGalleryProps) {
   const { exhibits, indexed, byId, categoryCounts, equipmentCounts } = useCatalog()
   const [category, setCategory] = useState<'全部' | DrinkCategory>(initialCategory)
@@ -69,6 +87,7 @@ export const MuseumGallery = memo(function MuseumGallery({
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all')
   const [sortBy, setSortBy] = useState<SortOption>('default')
   const [onlyWishlist, setOnlyWishlist] = useState(false)
+  const [onlyArrivals, setOnlyArrivals] = useState(initialArrivalsOnly)
   const [search, setSearch] = useState('')
   const [visibleCount, setVisibleCount] = useState(GALLERY_PAGE_SIZE)
   const [showBackToTop, setShowBackToTop] = useState(false)
@@ -95,6 +114,8 @@ export const MuseumGallery = memo(function MuseumGallery({
       if (category !== '全部' && c.category !== category) continue
       if (equipmentFilter !== 'all' && entry.equipGroup.id !== equipmentFilter) continue
       if (onlyWishlist && !wishlistIds.has(c.id)) continue
+      if (onlyArrivals && !isNewArrival(c)) continue
+      if (!matchesMyGear(c, gear)) continue
       if (tempFilter !== 'all' && c.temperature !== tempFilter) continue
       if (difficultyFilter !== 'all' && c.recipe.difficulty !== difficultyFilter) continue
       if (roastFilter === 'light' && c.roastValue > 2) continue
@@ -111,7 +132,9 @@ export const MuseumGallery = memo(function MuseumGallery({
     deferredSearch,
     difficultyFilter,
     equipmentFilter,
+    gear,
     indexed,
+    onlyArrivals,
     onlyWishlist,
     roastFilter,
     sortBy,
@@ -126,6 +149,8 @@ export const MuseumGallery = memo(function MuseumGallery({
     tempFilter !== 'all' ||
     difficultyFilter !== 'all' ||
     onlyWishlist ||
+    onlyArrivals ||
+    gear.only ||
     search.trim().length > 0
 
   const resetAllFilters = () => {
@@ -136,6 +161,8 @@ export const MuseumGallery = memo(function MuseumGallery({
     setDifficultyFilter('all')
     setSortBy('default')
     setOnlyWishlist(false)
+    setOnlyArrivals(false)
+    if (gear.only) onChangeGear({ ...gear, only: false })
     setSearch('')
     setVisibleCount(GALLERY_PAGE_SIZE)
   }
@@ -233,6 +260,18 @@ export const MuseumGallery = memo(function MuseumGallery({
               ✦ {hasActiveFilter ? `当前 ${filtered.length} 款随机抽 1 杯` : '随机邂逅 1 款'}
             </button>
           )}
+          <button
+            id="gallery-arrivals-btn"
+            type="button"
+            className={`filter-pill ${onlyArrivals ? 'active' : ''}`}
+            aria-pressed={onlyArrivals}
+            onClick={() => {
+              setOnlyArrivals((on) => !on)
+              setVisibleCount(GALLERY_PAGE_SIZE)
+            }}
+          >
+            新入馆 ({countNewArrivals(exhibits.length)})
+          </button>
           {wishlistIds.size > 0 && (
             <button
               type="button"
@@ -374,6 +413,8 @@ export const MuseumGallery = memo(function MuseumGallery({
             })}
           </div>
         </div>
+
+        <MyGearBar gear={gear} onChange={onChangeGear} equipmentCounts={equipmentCounts} />
 
         {/* Tier 3: Compact Roast, Temperature & Difficulty Sub-Filters */}
         <div className="gallery-subfilter-row">
@@ -602,7 +643,7 @@ export const MuseumGallery = memo(function MuseumGallery({
           document.body
         )}
 
-      {/* Floating Back-to-Top Button for 154-Exhibit Browsing */}
+      {/* Floating Back-to-Top Button */}
       {showBackToTop &&
         !inspectedCoffee &&
         !showCompareModal &&
@@ -629,6 +670,8 @@ export const MuseumGallery = memo(function MuseumGallery({
               filtered.some((c) => c.id === inspectedCoffee.id) ? filtered : exhibits
             }
             wished={wishlistIds.has(inspectedCoffee.id)}
+            tuning={tunings[inspectedCoffee.id]}
+            onResetTuning={() => onResetTuning(inspectedCoffee.id)}
             inCompare={compareIds.includes(inspectedCoffee.id)}
             onToggleWishlist={() => onToggleWishlist(inspectedCoffee.id)}
             onToggleCompare={() => toggleCompare(inspectedCoffee.id)}

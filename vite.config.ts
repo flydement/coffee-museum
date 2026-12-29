@@ -32,7 +32,7 @@ export default defineConfig({
   plugins: [react(), precacheManifest()],
   build: {
     // Keep the first paint small: the entry only needs React + the 61 core exhibits, while the
-    // 93 expansion exhibits, editorial extras and Atlas data stay behind dynamic imports.
+    // expansion exhibits, editorial extras and Atlas data stay behind dynamic imports.
     target: 'es2022',
     cssCodeSplit: true,
     rollupOptions: {
@@ -44,7 +44,7 @@ export default defineConfig({
           if (id.includes('/src/data/coffeesCore.ts')) {
             return 'data-coffees-core'
           }
-          if (id.includes('/src/data/coffeesExpansion.ts')) {
+          if (id.includes('/src/data/coffeesExpansion.ts') || id.includes('/src/data/newArrivals.ts')) {
             return 'data-coffees-expansion'
           }
           if (id.includes('/src/data/exhibitExtras.ts')) {

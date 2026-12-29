@@ -7,7 +7,7 @@ const CACHE_NAME = `${CACHE_PREFIX}${BUILD_ID}`
 const OPTIONAL_ASSETS = [
   './manifest.webmanifest',
   './icon.svg',
-  './images/coffee-museum-hero.jpg',
+  './images/coffee-museum-hero.webp',
 ]
 
 // Module scripts send an Origin header that precache requests lack, so a host answering with

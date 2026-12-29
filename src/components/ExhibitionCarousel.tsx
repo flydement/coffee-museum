@@ -3,31 +3,31 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 const HERO_EXHIBITION_SLIDES = [
   {
     id: 'pour-over',
-    src: './images/coffee-museum-hero.jpg',
+    src: './images/coffee-museum-hero.webp',
     caption: '常设展 · 01 — 萃取器具与风味地图',
     alt: '拾光咖啡博物馆常设展 01：手冲铜壶、玻璃滤杯、拉花陶瓷杯与咖啡果枝',
   },
   {
     id: 'espresso-moka',
-    src: './images/exhibition-espresso-moka.jpg',
+    src: './images/exhibition-espresso-moka.webp',
     caption: '常设展 · 02 — 意式浓缩与复古摩卡馆',
     alt: '拾光咖啡博物馆常设展 02：八角复古摩卡壶、双流意式浓缩手柄与咖啡樱桃枝',
   },
   {
     id: 'coldbrew-iced',
-    src: './images/exhibition-coldbrew-iced.jpg',
+    src: './images/exhibition-coldbrew-iced.webp',
     caption: '常设展 · 03 — 京都冰滴与柑橘特调馆',
     alt: '拾光咖啡博物馆常设展 03：京都慢萃冰滴塔、球冰冷萃与鲜橙迷迭香特调',
   },
   {
     id: 'syphon-kissaten',
-    src: './images/exhibition-syphon-kissaten.jpg',
+    src: './images/exhibition-syphon-kissaten.webp',
     caption: '常设展 · 04 — 昭和吃茶与虹吸真空剧场',
     alt: '拾光咖啡博物馆常设展 04：玻璃虹吸真空壶、酒精灯、昭和吃茶馆木质吧台与香料咖啡枝',
   },
   {
     id: 'turkish-atlas',
-    src: './images/exhibition-turkish-atlas.jpg',
+    src: './images/exhibition-turkish-atlas.webp',
     caption: '常设展 · 05 — 千年铜壶与世界咖啡种植带',
     alt: '拾光咖啡博物馆常设展 05：手工锻打土耳其铜壶、复古手摇磨豆机、绿豆蔻与世界咖啡地图',
   },

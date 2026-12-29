@@ -28,6 +28,13 @@ import type {
 import { getNextCatalogSeq } from './utils/archive'
 import type { MuseumBackup } from './utils/backup'
 import { computeBeanStocks, sanitizeBean } from './utils/cellar'
+import {
+  sanitizeTunings,
+  setTuning,
+  type RecipeTuning,
+  type RecipeTunings,
+} from './utils/dialIn'
+import { EMPTY_GEAR, sanitizeGear, type MyGear } from './utils/equipment'
 import { formatSeconds, setCafeAmbience, setSoundMuted } from './utils/platform'
 import { buildMuseumHash, parseMuseumHash } from './utils/router'
 import { APP_VERSION } from './utils/version'
@@ -73,10 +80,13 @@ const MUTE_STORAGE_KEY = 'atelier_coffee_museum_muted_v1'
 const BLIND_STREAK_STORAGE_KEY = 'atelier_coffee_museum_blind_streak_v1'
 
 const BEANS_STORAGE_KEY = 'atelier_coffee_museum_beans_v1'
+const TUNINGS_STORAGE_KEY = 'atelier_coffee_museum_tunings_v1'
+const GEAR_STORAGE_KEY = 'atelier_coffee_museum_gear_v1'
 
 const EMPTY_ARCHIVE: SavedBrewRecord[] = []
 const EMPTY_BEANS: CoffeeBean[] = []
 const EMPTY_WISHLIST: string[] = []
+const EMPTY_TUNINGS: RecipeTunings = {}
 
 // Stable codecs keep the `storage` listeners from resubscribing on every render.
 const archiveCodec: PersistedStateOptions<SavedBrewRecord[]> = {
@@ -129,6 +139,16 @@ const beansCodec: PersistedStateOptions<CoffeeBean[]> = {
       return EMPTY_BEANS
     }
   },
+}
+
+const tuningsCodec: PersistedStateOptions<RecipeTunings> = {
+  syncAcrossTabs: true,
+  deserialize: (raw) => (raw ? sanitizeTunings(JSON.parse(raw)) : EMPTY_TUNINGS),
+}
+
+const gearCodec: PersistedStateOptions<MyGear> = {
+  syncAcrossTabs: true,
+  deserialize: (raw) => (raw ? sanitizeGear(JSON.parse(raw)) : EMPTY_GEAR),
 }
 
 const themeCodec: PersistedStateOptions<MuseumTheme> = {
@@ -200,11 +220,13 @@ export default function App() {
     category: '全部' | DrinkCategory
     equipment: EquipmentFilterId
     temperature: 'all' | TemperatureStyle
+    arrivalsOnly: boolean
   }>({
     key: 0,
     category: '全部',
     equipment: 'all',
     temperature: 'all',
+    arrivalsOnly: false,
   })
 
   const [theme, setTheme] = usePersistedState<MuseumTheme>(THEME_STORAGE_KEY, 'daylight', themeCodec)
@@ -268,6 +290,12 @@ export default function App() {
     beansCodec
   )
   const [activeBeanId, setActiveBeanId] = useState('')
+  const [tunings, setTunings] = usePersistedState<RecipeTunings>(
+    TUNINGS_STORAGE_KEY,
+    EMPTY_TUNINGS,
+    tuningsCodec
+  )
+  const [gear, setGear] = usePersistedState<MyGear>(GEAR_STORAGE_KEY, EMPTY_GEAR, gearCodec)
   const [bestQuizScore, setBestQuizScore] = usePersistedState<number>(
     QUIZ_BEST_STORAGE_KEY,
     0,
@@ -615,15 +643,21 @@ export default function App() {
   const handleCloseQuickFinder = useCallback(() => setQuickFinderOpen(false), [])
   const handleCloseShortcutHelp = useCallback(() => setShortcutHelpOpen(false), [])
   const handleResetHome = useCallback(() => handleNavigate('curator'), [handleNavigate])
-  const handleOpenGallery = useCallback(() => {
-    setGalleryPreset((prev) => ({
-      key: prev.key + 1,
-      category: '全部',
-      equipment: 'all',
-      temperature: 'all',
-    }))
-    handleNavigate('gallery')
-  }, [handleNavigate])
+  const openGalleryWith = useCallback(
+    (arrivalsOnly: boolean) => {
+      setGalleryPreset((prev) => ({
+        key: prev.key + 1,
+        category: '全部',
+        equipment: 'all',
+        temperature: 'all',
+        arrivalsOnly,
+      }))
+      handleNavigate('gallery')
+    },
+    [handleNavigate]
+  )
+  const handleOpenGallery = useCallback(() => openGalleryWith(false), [openGalleryWith])
+  const handleOpenArrivals = useCallback(() => openGalleryWith(true), [openGalleryWith])
   const handleOpenGalleryFiltered = useCallback(
     (filter: {
       category: '全部' | DrinkCategory
@@ -632,6 +666,7 @@ export default function App() {
     }) => {
       setGalleryPreset((prev) => ({
         key: prev.key + 1,
+        arrivalsOnly: false,
         ...filter,
       }))
       handleNavigate('gallery')
@@ -693,6 +728,16 @@ export default function App() {
     [handleStartBrew]
   )
 
+  const handleSaveTuning = useCallback(
+    (coffeeId: string, tuning: RecipeTuning | null) =>
+      setTunings((prev) => setTuning(prev, coffeeId, tuning)),
+    [setTunings]
+  )
+  const handleResetTuning = useCallback(
+    (coffeeId: string) => handleSaveTuning(coffeeId, null),
+    [handleSaveTuning]
+  )
+
   const handleImportBackup = useCallback((backup: MuseumBackup) => {
     const incoming = backup.records
     const existingIds = new Set(archiveRef.current.map((r) => r.recordId))
@@ -711,13 +756,15 @@ export default function App() {
       return fresh.length > 0 ? [...prev, ...fresh] : prev
     })
     setWishlist((prev) => Array.from(new Set([...prev, ...backup.wishlist])))
+    setTunings((prev) => ({ ...backup.tunings, ...prev }))
+    setGear((prev) => (prev.owned.length > 0 ? prev : backup.gear))
     setBestQuizScore((prev) => Math.max(prev, backup.bestQuizScore))
     setBestBlindStreak((prev) => Math.max(prev, backup.bestBlindStreak))
     return {
       added: newOnes.length,
       skipped: incoming.length - newOnes.length,
     }
-  }, [setArchive, setBeans, setBestBlindStreak, setBestQuizScore, setWishlist])
+  }, [setArchive, setBeans, setBestBlindStreak, setBestQuizScore, setGear, setTunings, setWishlist])
 
   const handleFinishQuiz = useCallback((score: number) => {
     setBestQuizScore((prev) => Math.max(prev, score))
@@ -776,6 +823,9 @@ export default function App() {
                   onSelectInspect={handleInspectFromCurator}
                   onStartBrew={handleStartBrewDefault}
                   onOpenGallery={handleOpenGallery}
+                  onOpenArrivals={handleOpenArrivals}
+                  gear={gear}
+                  onChangeGear={setGear}
                   onOpenGalleryFiltered={handleOpenGalleryFiltered}
                   archiveCount={archive.length}
                   wishlistIds={wishlistIds}
@@ -795,6 +845,11 @@ export default function App() {
                   initialCategory={galleryPreset.category}
                   initialEquipment={galleryPreset.equipment}
                   initialTemperature={galleryPreset.temperature}
+                  initialArrivalsOnly={galleryPreset.arrivalsOnly}
+                  gear={gear}
+                  onChangeGear={setGear}
+                  tunings={tunings}
+                  onResetTuning={handleResetTuning}
                 />
               )}
 
@@ -822,6 +877,8 @@ export default function App() {
                     beanStocks={beanStocks}
                     beanId={activeBeanId}
                     onChangeBean={setActiveBeanId}
+                    savedTuning={tunings[activeBrewCoffee.id]}
+                    onSaveTuning={handleSaveTuning}
                   />
                 </div>
               )}
@@ -847,6 +904,10 @@ export default function App() {
                   onSaveBean={handleSaveBean}
                   onDeleteBean={handleDeleteBean}
                   onBrewWithBean={handleBrewWithBean}
+                  tunings={tunings}
+                  gear={gear}
+                  onBrewRecipe={handleStartBrewDefault}
+                  onResetTuning={handleResetTuning}
                   bestQuizScore={bestQuizScore}
                   bestBlindStreak={bestBlindStreak}
                   onDeleteRecord={handleDeleteRecord}

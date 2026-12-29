@@ -20,6 +20,13 @@ import {
 import { advanceBrewClock } from '../utils/brewClock'
 import { getBeanFreshness, type BeanStock } from '../utils/cellar'
 import {
+  describeTuning,
+  formatGrindDelta,
+  isNeutralTuning,
+  NEUTRAL_TUNING,
+  type RecipeTuning,
+} from '../utils/dialIn'
+import {
   computeRemainingFromDeadline,
   copyTextToClipboard,
   findSimilarExhibits,
@@ -32,10 +39,13 @@ import {
   TASTE_PRESET_OPTIONS,
   triggerHaptic,
 } from '../utils/platform'
+import { scaleSteps } from '../utils/recipeText'
 import { buildShareUrl } from '../utils/router'
 import { BrewAnimation } from './BrewAnimation'
 import { FlavorRadar } from './FlavorRadar'
 import { CupEmblem, SearchIcon, SoundIcon } from './Icons'
+import { RecipeTuner } from './studio/RecipeTuner'
+import { TasteFeedback } from './studio/TasteFeedback'
 
 export interface LiveBrewStatus {
   isRunning: boolean
@@ -87,6 +97,8 @@ interface BrewStudioProps {
   /** Bag selected for this brew; empty string when none is linked. */
   beanId: string
   onChangeBean: (beanId: string) => void
+  savedTuning: RecipeTuning | undefined
+  onSaveTuning: (coffeeId: string, tuning: RecipeTuning | null) => void
 }
 
 export const BrewStudio = memo(function BrewStudio({
@@ -110,6 +122,8 @@ export const BrewStudio = memo(function BrewStudio({
   beanStocks,
   beanId,
   onChangeBean,
+  savedTuning,
+  onSaveTuning,
 }: BrewStudioProps) {
   const { exhibits, byId, grouped, extras } = useCatalog()
   const [guideMode, setGuideMode] = useState<BrewGuideMode>(() => loadBrewGuideMode())
@@ -124,6 +138,8 @@ export const BrewStudio = memo(function BrewStudio({
   const [isComplete, setIsComplete] = useState(false)
   const [prepChecks, setPrepChecks] = useState<string[]>([])
   const [copiedRecipe, setCopiedRecipe] = useState(false)
+  // This cup's recipe. Saving feedback changes the next cup, never the one already brewed.
+  const [tuning, setTuning] = useState<RecipeTuning>(savedTuning ?? NEUTRAL_TUNING)
 
   const similarNextExhibits = useMemo(
     () => findSimilarExhibits(coffee, exhibits, 3),
@@ -172,12 +188,15 @@ export const BrewStudio = memo(function BrewStudio({
     }
   }
 
-  const currentStep = coffee.steps[stepIndex] ?? coffee.steps[0]
-  const prevStep = stepIndex > 0 ? coffee.steps[stepIndex - 1] : undefined
   const scaled = useMemo(
-    () => scaleRecipe(coffee, servings, tastePreset),
-    [coffee, servings, tastePreset]
+    () => scaleRecipe(coffee, servings, tastePreset, tuning),
+    [coffee, servings, tastePreset, tuning]
   )
+  // Same steps and timings as `coffee.steps`, with the amounts in the copy matching `scaled`
+  const steps = useMemo(() => scaleSteps(coffee, scaled), [coffee, scaled])
+  const currentStep = steps[stepIndex] ?? steps[0]
+  const prevStep = stepIndex > 0 ? steps[stepIndex - 1] : undefined
+  const grindNote = formatGrindDelta(tuning.grindDelta)
   const beginnerSummary = useMemo(
     () => buildBeginnerRecipeSummary(coffee, scaled),
     [coffee, scaled]
@@ -233,6 +252,13 @@ export const BrewStudio = memo(function BrewStudio({
     [coffee.steps, onBrewComplete, soundMuted]
   )
 
+  const tuningSavedRef = useRef(false)
+  const handleSaveTuning = (next: RecipeTuning) => {
+    tuningSavedRef.current = true
+    onSaveTuning(coffee.id, next)
+    if (!soundMuted) playGentleChime('tick')
+  }
+
   const restartBrew = useCallback(() => {
     const firstSec = coffee.steps[0]?.durationSec ?? 0
     remainingRef.current = firstSec
@@ -242,13 +268,17 @@ export const BrewStudio = memo(function BrewStudio({
     setIsRunning(false)
     setIsComplete(false)
     setSavedRecord(null)
+    if (tuningSavedRef.current) {
+      tuningSavedRef.current = false
+      setTuning(savedTuning ?? NEUTRAL_TUNING)
+    }
     setRating(5)
     setTastingNote('')
     setPrepChecks([])
     setPrepExpanded(false)
     setShowBeginnerSos(false)
     onBrewRestart()
-  }, [coffee.steps, onBrewRestart])
+  }, [coffee.steps, onBrewRestart, savedTuning])
 
   const toggleOrRestartTimer = useCallback(() => {
     if (currentStep.durationSec <= 0) return
@@ -437,7 +467,7 @@ export const BrewStudio = memo(function BrewStudio({
 
   const currentTargetMl = scaled.scaleTarget(currentStep.targetWaterMl)
   const prevTargetMl = scaled.scaleTarget(prevStep?.targetWaterMl) ?? 0
-  const nextStep = stepIndex + 1 < coffee.steps.length ? coffee.steps[stepIndex + 1] : undefined
+  const nextStep = steps[stepIndex + 1]
   const nextTargetMl = scaled.scaleTarget(nextStep?.targetWaterMl)
   const beginnerCue = useMemo(
     () => buildBeginnerStepCue(coffee, currentStep, currentTargetMl, prevTargetMl),
@@ -543,7 +573,9 @@ export const BrewStudio = memo(function BrewStudio({
   }, [])
 
   const handleCopyStudioRecipe = async () => {
-    const ok = await copyTextToClipboard(formatRecipeShareText(coffee, servings, tastePreset))
+    const ok = await copyTextToClipboard(
+      formatRecipeShareText(coffee, servings, tastePreset, tuning)
+    )
     if (ok) {
       if (!soundMuted) playGentleChime('tick')
       setCopiedRecipe(true)
@@ -812,6 +844,19 @@ export const BrewStudio = memo(function BrewStudio({
         </p>
       )}
 
+      {!isComplete && !isNeutralTuning(tuning) && (
+        <p className="studio-bean-banner">
+          <span>正在用我的配方 · {describeTuning(tuning)}</span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setTuning(NEUTRAL_TUNING)}
+          >
+            这杯用标准
+          </button>
+        </p>
+      )}
+
       {/* Interactive Taste Customizer Strip (Pro mode, before completion) */}
       {!isComplete && !isSimpleMode && (
         <section className="taste-customizer-panel" aria-label="口味定制微调">
@@ -846,6 +891,14 @@ export const BrewStudio = memo(function BrewStudio({
               </button>
             ))}
           </div>
+          <RecipeTuner
+            coffee={coffee}
+            scaled={scaled}
+            tuning={tuning}
+            savedTuning={savedTuning}
+            onChange={setTuning}
+            onSave={handleSaveTuning}
+          />
         </section>
       )}
 
@@ -927,6 +980,13 @@ export const BrewStudio = memo(function BrewStudio({
                 </span>
               ))}
             </div>
+
+            <TasteFeedback
+              coffee={coffee}
+              brewedTuning={tuning}
+              savedTuning={savedTuning}
+              onSave={handleSaveTuning}
+            />
 
             {!savedRecord ? (
               <div>
@@ -1130,6 +1190,7 @@ export const BrewStudio = memo(function BrewStudio({
                   }}
                 >
                   研磨建议：{coffee.recipe.grindDesc}
+                  {grindNote && ` · ${grindNote}`}
                 </div>
               )}
             </div>
@@ -1182,7 +1243,10 @@ export const BrewStudio = memo(function BrewStudio({
                     <div className="beginner-prep-tile">
                       <span className="beginner-prep-k">🧂 磨豆粗细</span>
                       <span className="beginner-prep-v">{beginnerSummary.grindText}</span>
-                      <span className="beginner-prep-sub">{coffee.recipe.grindDesc}</span>
+                      <span className="beginner-prep-sub">
+                        {coffee.recipe.grindDesc}
+                        {grindNote && ` · ${grindNote}`}
+                      </span>
                     </div>
                     {beginnerSummary.milkText && (
                       <div className="beginner-prep-tile">
@@ -1620,7 +1684,7 @@ export const BrewStudio = memo(function BrewStudio({
             {/* Step Outline (always shown in Pro Mode; collapsible in Simple Mode) */}
             {(!isSimpleMode || showStepsOutline) && (
               <div className="steps-outline-list" aria-label="全部步骤总览">
-                {coffee.steps.map((s, idx) => (
+                {steps.map((s, idx) => (
                   <button
                     key={s.id}
                     type="button"

@@ -1,5 +1,6 @@
 import { type CSSProperties, memo } from 'react'
 import type { CoffeeExhibit } from '../../types/coffee'
+import { isNewArrival } from '../../utils/catalogIndex'
 import { BookmarkHeartIcon, CupEmblem } from '../Icons'
 
 interface ExhibitCardProps {
@@ -20,7 +21,7 @@ interface ExhibitCardProps {
  * Before v7.0 the card markup was inlined in the `visibleExhibits.map(...)` body, so toggling the
  * wishlist or compare tray re-rendered every visible card. With `memo` + stable callbacks only the
  * affected card re-renders, and `content-visibility` (see styles/gallery.css) skips off-screen
- * layout work for the 154-exhibit grid.
+ * layout work for the full grid.
  */
 export const ExhibitCard = memo(function ExhibitCard({
   coffee,
@@ -44,7 +45,10 @@ export const ExhibitCard = memo(function ExhibitCard({
       }
     >
       <div className="exhibit-top-row">
-        <span className="exhibit-no">{coffee.exhibitNo}</span>
+        <span className="exhibit-no">
+          {coffee.exhibitNo}
+          {isNewArrival(coffee) && <span className="new-arrival-tag">新</span>}
+        </span>
         <div
           style={{
             display: 'flex',

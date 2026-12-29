@@ -62,7 +62,7 @@ export const BlindTasting = memo(function BlindTasting({
   const [attempts, setAttempts] = useState(0)
   const [correctCount, setCorrectCount] = useState(0)
 
-  // Re-deal automatically once the expansion catalog hydrates (61 -> 154 exhibits).
+  // Re-deal automatically once the expansion catalog hydrates.
   useEffect(() => {
     setRound((prev) => (prev ? prev : dealRound(scopedExhibits)))
   }, [dealRound, scopedExhibits])

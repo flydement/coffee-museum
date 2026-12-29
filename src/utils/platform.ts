@@ -6,7 +6,15 @@ import type {
   SavedBrewRecord,
   TasteCustomizePreset,
 } from '../types/coffee'
+import {
+  clampTuning,
+  formatGrindDelta,
+  isNeutralTuning,
+  NEUTRAL_TUNING,
+  type RecipeTuning,
+} from './dialIn'
 import { matchesEquipmentFilter } from './equipment'
+import { scaleSteps } from './recipeText'
 
 export {
   isSoundMuted,
@@ -167,8 +175,10 @@ export const TASTE_PRESET_OPTIONS: {
 export function scaleRecipe(
   coffee: CoffeeExhibit,
   servings: number,
-  tastePreset: TasteCustomizePreset = 'standard'
+  tastePreset: TasteCustomizePreset = 'standard',
+  tuning?: RecipeTuning | null
 ) {
+  const personal = tuning ? clampTuning(coffee, tuning) : NEUTRAL_TUNING
   const safeServings = Number.isFinite(servings) ? servings : 1
   const factor = Math.max(0.5, Math.min(4, safeServings))
 
@@ -202,12 +212,25 @@ export function scaleRecipe(
     coachNote = '已增加约 12% 咖啡粉量，带来更绵密的油脂醇厚度与浓郁挂杯感。'
   }
 
+  // One multiplier keeps the final volume and every step target in agreement
+  waterMultiplier *= 1 + personal.waterDelta / coffee.recipe.waterMl
+
+  // Matcha and other delicate recipes start below the usual floor; never heat them up to it
+  const minTempC = Math.min(82, coffee.recipe.waterTempC)
+  const presetTempC = Math.min(96, Math.max(minTempC, coffee.recipe.waterTempC + tempDelta))
   const waterTempC = isCold
     ? coffee.recipe.waterTempC
-    : Math.min(96, Math.max(82, coffee.recipe.waterTempC + tempDelta))
+    : personal.tempDelta === 0
+      ? presetTempC
+      : Math.min(98, Math.max(minTempC - 6, presetTempC + personal.tempDelta))
 
   return {
-    doseGrams: Math.round(coffee.recipe.doseGrams * factor * doseMultiplier * 10) / 10,
+    factor,
+    grindDelta: personal.grindDelta,
+    doseGrams:
+      Math.round(
+        (coffee.recipe.doseGrams * doseMultiplier + personal.doseDelta) * factor * 10
+      ) / 10,
     waterMl: Math.round(coffee.recipe.waterMl * factor * waterMultiplier),
     milkMl: coffee.recipe.milkMl ? Math.round(coffee.recipe.milkMl * factor) : undefined,
     iceGrams: coffee.recipe.iceGrams ? Math.round(coffee.recipe.iceGrams * factor) : undefined,
@@ -230,16 +253,18 @@ export function formatSeconds(totalSec: number): string {
 export function formatRecipeShareText(
   coffee: CoffeeExhibit,
   servings = 1,
-  tastePreset: TasteCustomizePreset = 'standard'
+  tastePreset: TasteCustomizePreset = 'standard',
+  tuning?: RecipeTuning | null
 ): string {
-  const scaled = scaleRecipe(coffee, servings, tastePreset)
+  const scaled = scaleRecipe(coffee, servings, tastePreset, tuning)
+  const grindNote = formatGrindDelta(scaled.grindDelta)
   const presetLabel =
     TASTE_PRESET_OPTIONS.find((p) => p.id === tastePreset)?.label ?? '馆藏标准'
   const lines = [
     `☕ 拾光咖啡博物馆 · ${coffee.exhibitNo} ${coffee.name} (${coffee.englishName})`,
     `产区：${coffee.origin} | 烘焙：${coffee.roast} | 器具：${coffee.methodLabel}`,
     `风味：${coffee.flavorNotes.join(' · ')}`,
-    `——— 冲煮参数（${servings} 杯 · ${presetLabel}）———`,
+    `——— 冲煮参数（${servings} 杯 · ${presetLabel}${isNeutralTuning(tuning) ? '' : ' · 我的配方'}）———`,
     `• 咖啡粉量：${scaled.doseGrams} g`,
     `• 目标液量：${scaled.waterMl} ml`,
     ...(scaled.milkMl
@@ -247,9 +272,9 @@ export function formatRecipeShareText(
       : []),
     ...(scaled.iceGrams ? [`• 冰块用量：${scaled.iceGrams} g`] : []),
     `• 建议水温：${scaled.waterTempC} °C`,
-    `• 研磨参考：${coffee.recipe.grindDesc}`,
+    `• 研磨参考：${coffee.recipe.grindDesc}${grindNote ? `，${grindNote}` : ''}`,
     `——— 分步冲煮节奏 ———`,
-    ...coffee.steps.map((s, idx) => {
+    ...scaleSteps(coffee, scaled).map((s, idx) => {
       const target = scaled.scaleTarget(s.targetWaterMl)
       const meta = [
         s.durationSec > 0 ? `${s.durationSec}s` : '准备',
@@ -299,6 +324,7 @@ export function computeCuratorBadges(
   let retroCount = 0
   let noteCount = 0
   let phinCount = 0
+  let slowCount = 0
 
   for (const r of records) {
     uniqueIds.add(r.coffeeId)
@@ -309,6 +335,9 @@ export function computeCuratorBadges(
     else if (item.category === '意式奶咖' || item.category === '冰爽特调') milkOrIcedCount += 1
     else if (item.category === '复古器具') retroCount += 1
     if (item.method === 'phin') phinCount += 1
+    if (item.method === 'nel' || item.method === 'icedrip' || item.method === 'claypot') {
+      slowCount += 1
+    }
   }
 
   return [
@@ -346,6 +375,13 @@ export function computeCuratorBadges(
       subtitle: '用越南/南洋 Phin 滴漏壶完成 2 款特色咖啡',
       unlocked: phinCount >= 2,
       progress: `${Math.min(2, phinCount)} / 2`,
+    },
+    {
+      id: 'slow-ritualist',
+      title: '慢器具修习者',
+      subtitle: '用法兰绒、冰滴塔或陶壶完成 2 杯咖啡',
+      unlocked: slowCount >= 2,
+      progress: `${Math.min(2, slowCount)} / 2`,
     },
     {
       id: 'flavor-archivist',

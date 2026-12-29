@@ -113,8 +113,8 @@ export const COFFEE_ORIGINS: OriginRegion[] = [
   },
   {
     id: 'rwanda',
-    name: '卢旺达 · 基伍湖千丘',
-    englishName: 'Rwanda · Lake Kivu',
+    name: '大湖区 · 卢旺达、布隆迪与刚果（金）',
+    englishName: 'Rwanda · Burundi · DR Congo Kivu',
     continent: '非洲',
     x: 500,
     y: 235,
@@ -127,8 +127,8 @@ export const COFFEE_ORIGINS: OriginRegion[] = [
     varieties: '高海拔红波旁 (Red Bourbon)',
     signatureFlavor: '血橙红茶 · 红醋栗 · 黑糖甜尾',
     story:
-      '肥沃火山土壤与充沛湖风孕育出极具优雅红茶感与明亮浆果酸质的红波旁，是近年精品手冲与聪明杯的宝藏产区。',
-    matchKeywords: ['卢旺达'],
+      '肥沃火山土壤与充沛湖风孕育出极具优雅红茶感与明亮浆果酸质的红波旁，是近年精品手冲与聪明杯的宝藏产区。湖对岸的刚果（金）与南邻布隆迪共享同一片火山高地。',
+    matchKeywords: ['卢旺达', '布隆迪', '刚果'],
   },
   {
     id: 'india',
@@ -189,8 +189,8 @@ export const COFFEE_ORIGINS: OriginRegion[] = [
   },
   {
     id: 'yunnan',
-    name: '中国云南与台湾 · 普洱、保山与阿里山',
-    englishName: 'China · Yunnan Pu-erh & Taiwan Alishan',
+    name: '中国云南、台湾与海南 · 普洱、阿里山与兴隆',
+    englishName: 'China · Yunnan · Taiwan · Hainan',
     continent: '亚洲',
     x: 682,
     y: 162,
@@ -203,13 +203,13 @@ export const COFFEE_ORIGINS: OriginRegion[] = [
     varieties: '铁皮卡 / 卡蒂姆精选 / 阿里山高山瑰夏',
     signatureFlavor: '百花野蜜 · 熟黄桃 · 乌龙滇红蜜茶回甘',
     story:
-      '云南普洱百花蜜处理、孟连与临沧红蜜叠加中国台湾阿里山高山茶区孕育的乌龙蜜香瑰夏，共同勾勒出亚洲最具东方茶韵与野蜜甘甜的精品产区版图。',
-    matchKeywords: ['云南', '普洱', '台湾', '阿里山'],
+      '云南普洱百花蜜处理、孟连与临沧红蜜叠加中国台湾阿里山高山茶区孕育的乌龙蜜香瑰夏，共同勾勒出亚洲最具东方茶韵与野蜜甘甜的精品产区版图；海南兴隆则留着南洋归侨带回的糖炒罗布斯塔与布袋咖啡。',
+    matchKeywords: ['云南', '普洱', '台湾', '阿里山', '海南'],
   },
   {
     id: 'sumatra',
-    name: '马来群岛与巴新 · 苏门答腊与天堂鸟',
-    englishName: 'Indonesia Sumatra · Java · Papua New Guinea',
+    name: '马来群岛与巴新 · 苏门答腊、东帝汶与天堂鸟',
+    englishName: 'Indonesia · Timor-Leste · Papua New Guinea',
     continent: '亚洲',
     x: 690,
     y: 234,
@@ -223,7 +223,7 @@ export const COFFEE_ORIGINS: OriginRegion[] = [
     signatureFlavor: '75% 黑巧 · 雪松草本 · 焦糖蜜桃 · 丝绒醇厚',
     story:
       '苏门答腊标志性的“湿刨法 (Giling Basah)”赋予黄金曼特宁如红酒丝绒般的醇厚汤体，而东邻巴布亚新几内亚瓦吉谷西格里庄园则以干净焦糖草本韵闻名。',
-    matchKeywords: ['苏门答腊', '印度尼西亚', '印尼', '爪哇', '巴布亚新几内亚'],
+    matchKeywords: ['苏门答腊', '印度尼西亚', '印尼', '爪哇', '巴布亚新几内亚', '东帝汶'],
   },
   {
     id: 'hawaii',
@@ -303,8 +303,8 @@ export const COFFEE_ORIGINS: OriginRegion[] = [
   },
   {
     id: 'jamaica',
-    name: '牙买加 · 蓝山圣安德鲁斯',
-    englishName: 'Jamaica · Blue Mountain',
+    name: '加勒比 · 牙买加蓝山与多米尼加',
+    englishName: 'Jamaica Blue Mountain · Dominican Republic',
     continent: '中美洲与加勒比',
     x: 264,
     y: 176,
@@ -317,8 +317,8 @@ export const COFFEE_ORIGINS: OriginRegion[] = [
     varieties: '传统蓝山铁皮卡',
     signatureFlavor: '绸缎般极度平衡 · 坚果奶油 · 熟苹果',
     story:
-      '全世界唯一坚持用传统木桶封装出口的顶级法定产区。酸、甜、苦、香四维毫无棱角，是虹吸壶与吃茶馆的梦幻珍品。',
-    matchKeywords: ['牙买加'],
+      '全世界唯一坚持用传统木桶封装出口的顶级法定产区。酸、甜、苦、香四维毫无棱角，是虹吸壶与吃茶馆的梦幻珍品。隔海相望的多米尼加中央山脉，则以柔和坚果甜感见长。',
+    matchKeywords: ['牙买加', '多米尼加'],
   },
   {
     id: 'colombia',
@@ -374,7 +374,45 @@ export const COFFEE_ORIGINS: OriginRegion[] = [
     signatureFlavor: '黄金虎斑油脂 · 绿豆蔻香料 · 都灵黑巧奶霜',
     story:
       '虽然不生长咖啡树，但伊斯坦布尔的铜壶、米兰的 9 Bar 意式浓缩与摩卡壶、都灵比切林与维也纳的奶油雪顶，共同塑造了人类近五百年的咖啡馆浪漫。',
-    matchKeywords: ['意大利', '西班牙', '希腊', '爱尔兰', '维也纳', '巴黎', '土耳其', '雅典', '葡萄牙', '伦敦', '都灵', '北欧'],
+    matchKeywords: ['意大利', '西班牙', '希腊', '爱尔兰', '维也纳', '巴黎', '土耳其', '雅典', '葡萄牙', '伦敦', '都灵', '北欧', '萨拉热窝'],
+  },
+  {
+    id: 'malawi',
+    name: '南部非洲 · 马拉维米苏库山',
+    englishName: 'Malawi · Misuku Hills',
+    continent: '非洲',
+    x: 520,
+    y: 262,
+    labelDx: 18,
+    labelDy: 8,
+    labelAnchor: 'start',
+    altitudeMidM: 1750,
+    altitude: '1,500 – 2,000 m',
+    climate: '东非大裂谷南端的凉爽山地',
+    varieties: '瑰夏 (Geisha) / Agaro / 卡蒂姆',
+    signatureFlavor: '蜜柑 · 伯爵红茶 · 白花 · 甘蔗甜',
+    story:
+      '马拉维北部的小农合作社种着一支与巴拿马瑰夏不同源流的瑰夏，花香更含蓄，像加了蜜的红茶，是用亲切价格认识这个品种的好去处。',
+    matchKeywords: ['马拉维'],
+  },
+  {
+    id: 'philippines',
+    name: '菲律宾 · 八打雁利帕',
+    englishName: 'Philippines · Lipa, Batangas',
+    continent: '亚洲',
+    x: 736,
+    y: 206,
+    labelDx: 16,
+    labelDy: 6,
+    labelAnchor: 'start',
+    altitudeMidM: 450,
+    altitude: '300 – 600 m',
+    climate: '吕宋岛南部火山平原的湿热气候',
+    varieties: '利比里卡 (Liberica) · 当地称 Barako',
+    signatureFlavor: '熟菠萝蜜 · 烟熏木质 · 黑巧克力',
+    story:
+      '这里种的是少见的第三种咖啡利比里卡：树高、豆大、耐热。19 世纪利帕曾靠它繁荣一时，后来毁于叶锈病，如今小农正慢慢把老树种回来。',
+    matchKeywords: ['菲律宾'],
   },
 ]
 

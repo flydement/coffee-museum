@@ -319,6 +319,40 @@ export const CupEmblem = memo(function CupEmblem({
     )
   }
 
+  if (method === 'nel') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path d="M11 11L3.5 9" stroke="#B88446" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M11 11C11.5 17 16 22 19.5 23C23 22 27.5 17 28 11Z" fill="#FCF9F3" stroke="#3E2A20" strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M13.6 14.5C14.8 18 17.4 20.4 19.5 21C21.6 20.4 24.2 18 25.4 14.5Z" fill={liquid} />
+        <ellipse cx="19.5" cy="11" rx="8.5" ry="2" fill={crema} stroke="#3E2A20" strokeWidth="1.4" />
+        <path d="M13 27H26L27.5 33.5C27.7 34.6 27 35.4 26 35.4H13C12 35.4 11.3 34.6 11.5 33.5Z" fill={liquid} stroke="#3E2A20" strokeWidth="1.7" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+
+  if (method === 'icedrip') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path d="M9 4V36M31 4V36M7 36H33M9 4H31" stroke="#B88446" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M15 6H25C26.5 9 26 12 23 14H17C14 12 13.5 9 15 6Z" fill="#CFE3EA" stroke="#3E2A20" strokeWidth="1.5" strokeLinejoin="round" />
+        <rect x="16.5" y="16.5" width="7" height="8" rx="1" fill={liquid} stroke="#3E2A20" strokeWidth="1.5" />
+        <path d="M18 27H22V29C25 30 26 32 25.5 34.5H14.5C14 32 15 30 18 29Z" fill={crema} stroke="#3E2A20" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+
+  if (method === 'claypot') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path d="M16 11C9.5 11 8.5 19 11.5 22" stroke="#3E2A20" strokeWidth="2" strokeLinecap="round" />
+        <path d="M24 21C28 20 29.5 16 32 13.5" stroke="#3E2A20" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M16 6H22L23 17C27.5 18.5 30 22 30 26.5C30 31.5 25.5 35 19 35C12.5 35 8 31.5 8 26.5C8 22 10.5 18.5 15 17Z" fill={liquid} stroke="#3E2A20" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M9.5 25H28.5" stroke={crema} strokeWidth="2" />
+      </svg>
+    )
+  }
+
   if (method === 'mug') {
     return (
       <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
