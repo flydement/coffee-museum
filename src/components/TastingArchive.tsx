@@ -1,14 +1,18 @@
 import { memo, useDeferredValue, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useCatalog } from '../context/catalogContext'
+import { loadFullCoffeeCatalog } from '../data/catalogLoader'
 import type {
+  CoffeeBean,
   CoffeeExhibit,
   FlavorProfile,
   PostcardTheme,
   SavedBrewRecord,
   TasteCustomizePreset,
 } from '../types/coffee'
-import { formatArchiveCsv, sanitizeImportedRecord } from '../utils/archive'
+import { formatArchiveCsv } from '../utils/archive'
+import { parseBackup, serializeBackup, type MuseumBackup } from '../utils/backup'
+import type { BeanStock } from '../utils/cellar'
 import {
   downloadTastingPostcard,
   POSTCARD_THEME_OPTIONS,
@@ -21,6 +25,9 @@ import {
   playGentleChime,
 } from '../utils/platform'
 import { useDialogFocus } from '../utils/useDialogFocus'
+import { toDateKey } from '../utils/localDate'
+import { BeanCellar } from './archive/BeanCellar'
+import { BrewJournalPanel } from './archive/BrewJournalPanel'
 import { FlavorRadar } from './FlavorRadar'
 import { CupEmblem } from './Icons'
 import { matchesCatalogQuery } from '../utils/search'
@@ -28,13 +35,18 @@ import { matchesCatalogQuery } from '../utils/search'
 interface TastingArchiveProps {
   records: SavedBrewRecord[]
   wishlistIds: Set<string>
+  beanStocks: BeanStock[]
+  onSaveBean: (bean: CoffeeBean) => void
+  onDeleteBean: (beanId: string) => void
+  onBrewWithBean: (coffee: CoffeeExhibit, beanId: string) => void
   bestQuizScore: number
+  bestBlindStreak: number
   onDeleteRecord: (recordId: string) => void
   onUpdateRecord: (
     recordId: string,
     updates: { rating: number; tastingNote: string }
   ) => void
-  onImportRecords: (records: SavedBrewRecord[]) => { added: number; skipped: number }
+  onImportBackup: (backup: MuseumBackup) => { added: number; skipped: number }
   onToggleWishlist: (coffeeId: string) => void
   onInspectCoffee: (coffee: CoffeeExhibit) => void
   onApplyFlavorPortrait: (profile: FlavorProfile) => void
@@ -61,10 +73,15 @@ function downloadBlobFile(blob: Blob, filename: string) {
 export const TastingArchive = memo(function TastingArchive({
   records,
   wishlistIds,
+  beanStocks,
+  onSaveBean,
+  onDeleteBean,
+  onBrewWithBean,
   bestQuizScore,
+  bestBlindStreak,
   onDeleteRecord,
   onUpdateRecord,
-  onImportRecords,
+  onImportBackup,
   onToggleWishlist,
   onInspectCoffee,
   onApplyFlavorPortrait,
@@ -119,7 +136,7 @@ export const TastingArchive = memo(function TastingArchive({
     return records.filter((rec) => {
       if (onlyFiveStar && rec.rating < 5) return false
       if (!q) return true
-      const haystack = `${rec.coffeeName} ${rec.englishName} ${rec.exhibitNo} ${rec.catalogNumber} ${rec.methodLabel} ${rec.flavorNotes.join(' ')} ${rec.tastingNote}`
+      const haystack = `${rec.coffeeName} ${rec.englishName} ${rec.exhibitNo} ${rec.catalogNumber} ${rec.methodLabel} ${rec.flavorNotes.join(' ')} ${rec.tastingNote} ${rec.beanName ?? ''}`
       return matchesCatalogQuery(haystack, q)
     })
   }, [deferredArchiveSearch, onlyFiveStar, records])
@@ -138,6 +155,8 @@ export const TastingArchive = memo(function TastingArchive({
   }
 
   const coffeeByIdMap = byId
+  const beans = useMemo(() => beanStocks.map((s) => s.bean), [beanStocks])
+  const hasBackupContent = records.length > 0 || beans.length > 0 || wishlistIds.size > 0
 
   const unlockedIdSet = useMemo(
     () => new Set(records.map((r) => r.coffeeId)),
@@ -218,11 +237,16 @@ export const TastingArchive = memo(function TastingArchive({
   }
 
   const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(records, null, 2)], {
-      type: 'application/json',
+    const backup = serializeBackup({
+      records,
+      beans,
+      wishlist: [...wishlistIds],
+      bestQuizScore,
+      bestBlindStreak,
     })
-    downloadBlobFile(blob, `拾光咖啡博物馆-馆藏备份-${new Date().toISOString().slice(0, 10)}.json`)
-    setBackupNotice('已导出馆藏备份 JSON 文件')
+    const blob = new Blob([backup], { type: 'application/json' })
+    downloadBlobFile(blob, `拾光咖啡博物馆-馆藏备份-${toDateKey(new Date())}.json`)
+    setBackupNotice('已导出完整备份：冲煮记录、豆仓、想喝清单与挑战最佳成绩')
   }
 
   const handleExportCsv = () => {
@@ -230,7 +254,7 @@ export const TastingArchive = memo(function TastingArchive({
     const blob = new Blob([csv], {
       type: 'text/csv;charset=utf-8',
     })
-    downloadBlobFile(blob, `拾光咖啡博物馆-品鉴记录-${new Date().toISOString().slice(0, 10)}.csv`)
+    downloadBlobFile(blob, `拾光咖啡博物馆-品鉴记录-${toDateKey(new Date())}.csv`)
     setBackupNotice('已导出品鉴记录 CSV 表格（可直接用 Excel / Numbers / Notion 打开）')
   }
 
@@ -242,25 +266,26 @@ export const TastingArchive = memo(function TastingArchive({
       setBackupNotice('读取备份文件失败，请检查文件权限后重试')
       e.target.value = ''
     }
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
-        const parsed = JSON.parse(String(reader.result))
-        if (Array.isArray(parsed)) {
-          const sanitized = parsed
-            .map((item) => sanitizeImportedRecord(item, exhibits))
-            .filter((item): item is SavedBrewRecord => item !== null)
-          if (sanitized.length === 0) {
-            setBackupNotice('未在文件中识别到有效的馆藏记录')
-          } else {
-            const { added, skipped } = onImportRecords(sanitized)
-            setBackupNotice(
-              skipped > 0
-                ? `成功新增 ${added} 条馆藏记录（已跳过 ${skipped} 条重复项）`
-                : `成功导入 ${added} 条馆藏记录`
-            )
-          }
-        } else {
+        // Resolve against the full catalog even if background hydration has not finished yet
+        const backup = parseBackup(String(reader.result), await loadFullCoffeeCatalog())
+        if (!backup) {
           setBackupNotice('备份文件格式不正确')
+        } else if (
+          backup.records.length + backup.beans.length + backup.wishlist.length ===
+          0
+        ) {
+          setBackupNotice('未在文件中识别到有效的馆藏数据')
+        } else {
+          const newBeans = backup.beans.filter((b) => !beans.some((own) => own.id === b.id)).length
+          const newWishes = backup.wishlist.filter((id) => !wishlistIds.has(id)).length
+          const { added, skipped } = onImportBackup(backup)
+          const parts = [`新增 ${added} 条冲煮记录`]
+          if (skipped > 0) parts.push(`跳过 ${skipped} 条重复项`)
+          if (newBeans > 0) parts.push(`${newBeans} 包豆子`)
+          if (newWishes > 0) parts.push(`${newWishes} 款想喝`)
+          setBackupNotice(`导入完成：${parts.join('，')}`)
         }
       } catch {
         setBackupNotice('无法解析该 JSON 备份文件')
@@ -300,14 +325,17 @@ export const TastingArchive = memo(function TastingArchive({
               >
                 导出表格 CSV
               </button>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={handleExportJson}
-              >
-                导出备份 JSON
-              </button>
             </>
+          )}
+          {hasBackupContent && (
+            <button
+              id="archive-export-json-btn"
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={handleExportJson}
+            >
+              导出完整备份
+            </button>
           )}
           <button
             type="button"
@@ -391,6 +419,15 @@ export const TastingArchive = memo(function TastingArchive({
           </div>
         ))}
       </section>
+
+      {records.length > 0 && <BrewJournalPanel records={records} beans={beans} />}
+
+      <BeanCellar
+        stocks={beanStocks}
+        onSaveBean={onSaveBean}
+        onDeleteBean={onDeleteBean}
+        onBrewWithBean={onBrewWithBean}
+      />
 
       {/* Personal Flavor Portrait */}
       {averageFlavorProfile && (
@@ -714,6 +751,7 @@ export const TastingArchive = memo(function TastingArchive({
                   <span className="mono">{rec.waterMl}ml 液</span>
                   {rec.milkMl && <span className="mono">{rec.milkMl}ml 奶/辅料</span>}
                   <span className="mono">{rec.waterTempC}°C</span>
+                  {rec.beanName && <span>豆仓：{rec.beanName}</span>}
                 </div>
 
                 <div className="exhibit-actions">

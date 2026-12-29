@@ -1,9 +1,20 @@
-const CACHE_NAME = 'coffee-museum-v7.0'
-const PRECACHE_ASSETS = [
+// `vite build` replaces both placeholders in dist/sw.js (see `precacheManifest` in vite.config.ts).
+const BUILD_ID = '__BUILD_ID__'
+const BUILD_ASSETS = [/* __BUILD_ASSETS__ */]
+
+const CACHE_PREFIX = 'coffee-museum-'
+const CACHE_NAME = `${CACHE_PREFIX}${BUILD_ID}`
+const OPTIONAL_ASSETS = [
   './manifest.webmanifest',
   './icon.svg',
   './images/coffee-museum-hero.jpg',
 ]
+
+// Module scripts send an Origin header that precache requests lack, so a host answering with
+// `Vary: Origin` would otherwise miss every precached file.
+function matchCache(requestOrUrl) {
+  return caches.match(requestOrUrl, { ignoreVary: true })
+}
 
 function cachePutSafe(event, requestOrUrl, response) {
   if (!response || response.status !== 200) return
@@ -19,18 +30,19 @@ function cachePutSafe(event, requestOrUrl, response) {
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      Promise.all(
-        PRECACHE_ASSETS.map((url) =>
-          fetch(url, { cache: 'reload' })
-            .then((res) => {
-              if (res.ok) return cache.put(url, res)
-            })
-            .catch(() => undefined)
-        )
-      )
+      Promise.all([
+        // All halls must be available offline, so a missing build file fails the install and the
+        // previous version stays in charge.
+        cache.addAll(BUILD_ASSETS.map((url) => new Request(url, { cache: 'no-cache' }))),
+        ...OPTIONAL_ASSETS.map((url) => cache.add(url).catch(() => undefined)),
+      ])
     )
   )
-  self.skipWaiting()
+})
+
+// A new version waits until the visitor accepts it, so a running brew is never interrupted.
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting()
 })
 
 self.addEventListener('activate', (event) => {
@@ -38,7 +50,12 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        // Other apps can share this origin (e.g. *.github.io), so only clear our own caches
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME)
+            .map((k) => caches.delete(k))
+        )
       )
       .then(() => self.clients.claim())
   )
@@ -62,7 +79,7 @@ self.addEventListener('fetch', (event) => {
           cachePutSafe(event, './index.html', response)
           return response
         })
-        .catch(() => caches.match('./index.html').then((cached) => cached || Response.error()))
+        .catch(() => matchCache('./index.html').then((cached) => cached || Response.error()))
     )
     return
   }
@@ -70,7 +87,7 @@ self.addEventListener('fetch', (event) => {
   // Hashed Vite assets (/assets/*) are immutable -> cache-first
   if (url.pathname.includes('/assets/')) {
     event.respondWith(
-      caches.match(event.request).then(
+      matchCache(event.request).then(
         (cached) =>
           cached ||
           fetch(event.request).then((response) => {
@@ -85,7 +102,7 @@ self.addEventListener('fetch', (event) => {
   // Exhibition & hero images (/images/*) -> stale-while-revalidate for instant repeat/offline paint
   if (url.pathname.includes('/images/')) {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
+      matchCache(event.request).then((cached) => {
         const networkFetch = fetch(event.request)
           .then((response) => {
             cachePutSafe(event, event.request, response)
@@ -109,6 +126,6 @@ self.addEventListener('fetch', (event) => {
         cachePutSafe(event, event.request, response)
         return response
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || Response.error()))
+      .catch(() => matchCache(event.request).then((cached) => cached || Response.error()))
   )
 })

@@ -1,0 +1,481 @@
+/* ==================== v7.1 Bean Cellar, Brew Calendar, Caffeine & Update Toast ==================== */
+:root {
+  --heat-0: var(--paper-inset);
+  --heat-1: #d9b27c;
+  --heat-2: #bd8545;
+  --heat-3: #8e5c29;
+  --heat-4: #573415;
+}
+
+[data-theme='kissaten'] {
+  --heat-1: #6b4a28;
+  --heat-2: #97672f;
+  --heat-3: #c98f4b;
+  --heat-4: #f0c78d;
+}
+
+.journal-panel,
+.cellar {
+  margin-bottom: 24px;
+  padding: 20px 24px;
+  border-radius: var(--radius-lg);
+  background: var(--paper-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-soft);
+}
+
+.journal-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 32px;
+}
+
+.journal-panel .eyebrow,
+.cellar .eyebrow {
+  margin: 0 0 4px;
+}
+
+.journal-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+}
+
+.journal-sub {
+  margin: 0 0 14px;
+  font-size: 0.84rem;
+  color: var(--espresso-600);
+}
+
+.journal-heat {
+  display: flex;
+  gap: 6px;
+  max-width: 460px;
+}
+
+.journal-weekdays,
+.journal-grid {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.journal-weekdays {
+  flex: none;
+  font-size: 0.66rem;
+  line-height: 1;
+  color: var(--espresso-600);
+}
+
+.journal-weekdays span {
+  display: flex;
+  align-items: center;
+}
+
+.journal-grid {
+  flex: 1;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.journal-cell {
+  aspect-ratio: 1;
+  border-radius: 4px;
+}
+
+.journal-cell[data-level='0'] {
+  background: var(--heat-0);
+}
+
+.journal-cell[data-level='1'] {
+  background: var(--heat-1);
+}
+
+.journal-cell[data-level='2'] {
+  background: var(--heat-2);
+}
+
+.journal-cell[data-level='3'] {
+  background: var(--heat-3);
+}
+
+.journal-cell[data-level='4'] {
+  background: var(--heat-4);
+}
+
+.journal-cell[data-focused] {
+  outline: 2px solid var(--espresso-950);
+  outline-offset: 1px;
+}
+
+.journal-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  max-width: 460px;
+  margin-top: 10px;
+  font-size: 0.76rem;
+  color: var(--espresso-600);
+}
+
+.journal-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.journal-legend .journal-cell {
+  width: 11px;
+}
+
+.journal-table {
+  margin-top: 8px;
+  font-size: 0.8rem;
+}
+
+.journal-table summary {
+  cursor: pointer;
+  color: var(--espresso-600);
+}
+
+.journal-table-scroll {
+  max-height: 200px;
+  overflow: auto;
+  margin-top: 8px;
+}
+
+.journal-table table {
+  width: 100%;
+  max-width: 460px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.journal-table th,
+.journal-table td {
+  padding: 5px 8px 5px 0;
+  text-align: left;
+  font-weight: 400;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.journal-table thead th {
+  color: var(--espresso-600);
+}
+
+.journal-meter {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--paper-inset);
+  overflow: hidden;
+}
+
+.journal-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--brass-600);
+}
+
+.journal-meter > span[data-over] {
+  background: var(--cherry-600);
+}
+
+.journal-warning {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: var(--cherry-600);
+}
+
+.journal-residual {
+  display: flex;
+  gap: 12px 32px;
+  flex-wrap: wrap;
+  margin: 16px 0 12px;
+}
+
+.journal-residual dt {
+  font-size: 0.78rem;
+  color: var(--espresso-600);
+}
+
+.journal-residual dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.journal-note {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--espresso-600);
+}
+
+/* ---------- Bean cellar ---------- */
+.cellar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.cellar-head .btn {
+  flex: none;
+}
+
+.cellar-head .journal-sub {
+  margin-bottom: 0;
+}
+
+.cellar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.cellar-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--paper-bg);
+}
+
+.cellar-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cellar-card h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.cellar-card[data-empty] h3 {
+  color: var(--espresso-600);
+}
+
+.cellar-stage {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  background: var(--paper-inset);
+  color: var(--espresso-800);
+}
+
+.cellar-stage[data-stage='peak'] {
+  background: var(--sage-100);
+  color: var(--sage-600);
+}
+
+.cellar-stage[data-stage='stale'] {
+  background: var(--cherry-100);
+  color: var(--cherry-600);
+}
+
+.cellar-meta,
+.cellar-hint {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--espresso-600);
+}
+
+.cellar-hint {
+  color: var(--espresso-800);
+}
+
+.cellar-stock {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin: 14px 0 6px;
+  font-size: 0.8rem;
+  color: var(--espresso-600);
+  font-variant-numeric: tabular-nums;
+}
+
+.cellar-stock strong {
+  font-size: 1.15rem;
+  color: var(--espresso-950);
+}
+
+.cellar-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.cellar-suggest > span {
+  flex-basis: 100%;
+  font-size: 0.78rem;
+  color: var(--espresso-600);
+}
+
+.cellar-suggest .mood-pill {
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  text-align: left;
+}
+
+.cellar-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+.cellar-danger {
+  background: var(--cherry-100);
+  color: var(--cherry-600);
+  border-color: var(--cherry-600);
+}
+
+.cellar-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 12px 14px;
+  align-items: end;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--border-brass);
+  border-radius: var(--radius-md);
+  background: var(--paper-bg);
+}
+
+.cellar-form label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--espresso-600);
+}
+
+.cellar-form input,
+.cellar-form select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-surface);
+  color: var(--espresso-950);
+  font-size: 0.9rem;
+}
+
+.cellar-form-actions {
+  display: flex;
+  gap: 8px;
+  height: 40px;
+  align-items: center;
+}
+
+/* ---------- Studio bean link ---------- */
+.studio-bean-link {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 14px;
+  font-size: 0.86rem;
+}
+
+.studio-bean-link label {
+  font-weight: 600;
+}
+
+.studio-bean-link small {
+  flex-basis: 100%;
+  color: var(--espresso-600);
+}
+
+.studio-bean-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 6px 8px 6px 16px;
+  border-radius: var(--radius-md);
+  background: var(--paper-inset);
+  font-size: 0.84rem;
+  color: var(--espresso-800);
+}
+
+.studio-bean-banner .btn {
+  flex: none;
+}
+
+/* ---------- Update toast ---------- */
+.update-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 90;
+  display: grid;
+  gap: 10px;
+  max-width: 320px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-brass);
+  border-radius: var(--radius-md);
+  background: var(--paper-surface);
+  box-shadow: var(--shadow-float);
+  font-size: 0.84rem;
+}
+
+.update-toast strong {
+  display: block;
+}
+
+.update-toast-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .journal-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .journal-panel,
+  .cellar {
+    padding: 18px 16px;
+  }
+
+  /* iOS zooms the page when a focused field is under 16px */
+  .cellar-form input,
+  .cellar-form select {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 880px) {
+  /* Clear the dock, the studio control bar and the floating resume pill */
+  .update-toast {
+    left: 12px;
+    right: 12px;
+    bottom: calc(var(--mobile-nav-height) + 76px + env(safe-area-inset-bottom));
+    max-width: none;
+  }
+}
+
+@media print {
+  .update-toast,
+  .cellar-form,
+  .cellar-actions {
+    display: none;
+  }
+}
